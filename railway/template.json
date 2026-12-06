@@ -1396,6 +1396,11 @@
           "defaultValue": "http://${{PostgREST.RAILWAY_PRIVATE_DOMAIN}}:${{PostgREST.PORT}}",
           "description": "Private url for PostgREST."
         },
+        "REQUEST_ALLOW_X_FORWARDED_PATH": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Honor X-Forwarded-Prefix (/storage/v1, stripped by Envoy) when verifying S3 signatures and building TUS upload URLs."
+        },
         "S3_PROTOCOL_ACCESS_KEY_ID": {
           "isOptional": false,
           "defaultValue": "${{secret(32)}}",
@@ -1430,6 +1435,11 @@
           "isOptional": false,
           "defaultValue": "s3",
           "description": "Storage backend. Can also be \"file\" but must be \"s3\" on Railway."
+        },
+        "STORAGE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public API URL. Storage verifies S3 SigV4 signatures against this host instead of proxy headers (Envoy forwards its own port, 8000, which the client never signed)."
         },
         "STORAGE_S3_BUCKET": {
           "isOptional": false,

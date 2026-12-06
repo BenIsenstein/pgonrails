@@ -307,6 +307,11 @@ services:
       SERVER_PORT: ${STORAGE_PORT}
       SERVER_ADMIN_PORT: ${STORAGE_ADMIN_PORT}
 
+      # The API gateway strips /storage/v1 and forwards it as X-Forwarded-Prefix.
+      # Both are needed to verify S3 SigV4 signatures and build TUS upload URLs.
+      STORAGE_PUBLIC_URL: http://localhost:${KONG_PORT}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+
       # Auth
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}
