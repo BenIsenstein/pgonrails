@@ -127,10 +127,15 @@
           "defaultValue": "${{Supabase Studio.PORT}}",
           "description": "Studio port for routing."
         },
+        "SUPABASE_PRIVATE_URL": {
+          "isOptional": false,
+          "defaultValue": "http://${{RAILWAY_PRIVATE_DOMAIN}}:${{PORT}}",
+          "description": "Private-network URL of the API gateway, referenced by services that call Supabase internally."
+        },
         "SUPABASE_PUBLIC_URL": {
           "isOptional": false,
           "defaultValue": "https://${{RAILWAY_PUBLIC_DOMAIN}}",
-          "description": "Public URL of the API gateway."
+          "description": "Public URL of the API gateway, referenced by every service that needs it."
         },
         "SUPABASE_PUBLISHABLE_KEY": {
           "isOptional": false,
@@ -142,6 +147,11 @@
           "defaultValue": "${{Postgres.SUPABASE_SECRET_KEY}}",
           "description": "Opaque secret key, owned by Postgres."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/envoy/**"
+        ]
       }
     },
     "39aaf7c3-85a7-4199-a8df-5ccc513f06d6": {
@@ -150,8 +160,12 @@
       "deploy": {
         "startCommand": null,
         "healthcheckPath": null,
-        "restartPolicyType": "ALWAYS",
-        "restartPolicyMaxRetries": 10
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "bash -c 'until (exec 3<>\"/dev/tcp/$WAIT_HOST/$WAIT_PORT\") 2>/dev/null; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
       },
       "source": {
         "repo": "https://github.com/BenIsenstein/pgonrails",
@@ -252,7 +266,22 @@
           "isOptional": false,
           "defaultValue": "supabase-realtime",
           "description": "Realtime tenant name for self-hosting. MUST MATCH THE SUBDOMAIN OF THIS SERVICE AS IT APPEARS IN THE RAILWAY PRIVATE NETWORK. This service was named \"Supabase Realtime\" in the project so that it will automatically deploy with the url of \"supabase-realtime.railway.internal\" in the private network."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/realtime/**"
+        ]
       }
     },
     "3ce8b95c-acc7-43d1-9e1c-799ec292eace": {
@@ -339,6 +368,11 @@
           "defaultValue": "5432",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/pgbouncer/**"
+        ]
       }
     },
     "42fc6d5d-32df-4037-85ef-f6a516206f13": {
@@ -347,8 +381,12 @@
       "deploy": {
         "startCommand": null,
         "healthcheckPath": null,
-        "restartPolicyType": "ALWAYS",
-        "restartPolicyMaxRetries": 10
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "sh -c 'until nc -z \"$WAIT_HOST\" \"$WAIT_PORT\"; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
       },
       "source": {
         "repo": "https://github.com/BenIsenstein/pgonrails",
@@ -357,7 +395,7 @@
       "variables": {
         "API_EXTERNAL_URL": {
           "isOptional": false,
-          "defaultValue": "https://${{Envoy.RAILWAY_PUBLIC_DOMAIN}}/auth/v1",
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}/auth/v1",
           "description": "Public url of the Auth API (via Envoy), used for redirects."
         },
         "AUTH_LOCAL_MAILER_TEMPLATES_URL": {
@@ -522,7 +560,7 @@
         },
         "GOTRUE_SITE_URL": {
           "isOptional": false,
-          "defaultValue": "https://${{Site.RAILWAY_PUBLIC_DOMAIN}}",
+          "defaultValue": "${{Site.SITE_URL}}",
           "description": "Public url for site for Auth redirects."
         },
         "GOTRUE_SMTP_ADMIN_EMAIL": {
@@ -559,7 +597,22 @@
           "isOptional": false,
           "defaultValue": "9999",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/auth/**"
+        ]
       }
     },
     "45ac3d2b-dc8f-4477-8d7f-bc5c1801ea75": {
@@ -608,7 +661,7 @@
         },
         "IMGPROXY_S3_ENDPOINT": {
           "isOptional": false,
-          "defaultValue": "http://${{RustFS.RAILWAY_PRIVATE_DOMAIN}}:${{RustFS.PORT}}",
+          "defaultValue": "${{RustFS.S3_ENDPOINT}}",
           "description": "URL for S3-compatible storage."
         },
         "IMGPROXY_USE_ETAG": {
@@ -626,6 +679,11 @@
           "defaultValue": "5001",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/imgproxy/**"
+        ]
       }
     },
     "491bd596-ffb4-4fba-8b0d-1201391ffb5f": {
@@ -712,6 +770,11 @@
           "defaultValue": "::",
           "description": "Defines the network interface that the server binds to when it starts."
         },
+        "IS_DEPLOYMENT": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Build arg: bake a read-only copy of functions/functions into the image so the Edge Functions page works without the local bind mount."
+        },
         "OPENAI_API_KEY": {
           "isOptional": true,
           "defaultValue": "",
@@ -774,7 +837,7 @@
         },
         "SUPABASE_PUBLIC_URL": {
           "isOptional": false,
-          "defaultValue": "https://${{Envoy.RAILWAY_PUBLIC_DOMAIN}}",
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
           "description": "Public url of the Envoy API gateway."
         },
         "SUPABASE_PUBLISHABLE_KEY": {
@@ -794,9 +857,15 @@
         },
         "SUPABASE_URL": {
           "isOptional": false,
-          "defaultValue": "http://${{Envoy.RAILWAY_PRIVATE_DOMAIN}}:${{Envoy.PORT}}",
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
           "description": "Private url of the Envoy API gateway."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/studio/**",
+          "/functions/functions/**"
+        ]
       }
     },
     "647956e9-9c11-45f0-9b95-fbe224837dbd": {
@@ -805,8 +874,12 @@
       "deploy": {
         "startCommand": null,
         "healthcheckPath": null,
-        "restartPolicyType": "ALWAYS",
-        "restartPolicyMaxRetries": 10
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "bash -c 'until (exec 3<>\"/dev/tcp/$WAIT_HOST/$WAIT_PORT\") 2>/dev/null; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
       },
       "source": {
         "repo": "https://github.com/BenIsenstein/pgonrails",
@@ -824,11 +897,6 @@
           "isOptional": false,
           "defaultValue": "${{Postgres.DB_PRIVATE_CONNECTION_STRING}}",
           "description": "Private network connection string to run DB migrations on startup."
-        },
-        "DEPENDS_ON_STORAGE": {
-          "isOptional": false,
-          "defaultValue": "${{Supabase Storage.RAILWAY_PRIVATE_DOMAIN}}",
-          "description": "Ensure that Storage has started and run its DB migrations before Site does."
         },
         "HOST": {
           "isOptional": false,
@@ -857,7 +925,7 @@
         },
         "SUPABASE_URL": {
           "isOptional": false,
-          "defaultValue": "http://${{Envoy.RAILWAY_PRIVATE_DOMAIN}}:${{Envoy.PORT}}",
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
           "description": "Private url of the Envoy API gateway."
         },
         "VITE_SUPABASE_ANON_KEY": {
@@ -867,14 +935,29 @@
         },
         "VITE_SUPABASE_URL": {
           "isOptional": false,
-          "defaultValue": "https://${{Envoy.RAILWAY_PUBLIC_DOMAIN}}",
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
           "description": "Public API gateway URL for browser-side Supabase calls (inlined at build time)."
         },
         "VITE_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION": {
           "isOptional": false,
           "defaultValue": "${{Supabase Auth.GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION}}",
           "description": "Mirrors the Auth setting so the UI knows whether to ask for an OTP."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/site/**"
+        ]
       }
     },
     "a184adec-71a3-4d36-9875-b6e8a78f81cc": {
@@ -936,6 +1019,11 @@
           "defaultValue": "8080",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/meta/**"
+        ]
       }
     },
     "a9296041-d43c-4550-9dfd-a2069abdb833": {
@@ -1092,6 +1180,11 @@
           "defaultValue": "",
           "description": "Service-role JWT signed with JWT_SECRET. Generate with `npx create-pgonrails` (does this for you), or the Supabase key generator: https://supabase.com/docs/guides/self-hosting/docker#generate-and-configure-api-keys"
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/db/**"
+        ]
       }
     },
     "b6ef0196-232f-43fb-94ae-d1be2deb911b": {
@@ -1158,6 +1251,11 @@
           "defaultValue": "3000",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/rest/**"
+        ]
       }
     },
     "ccfaf4d4-cc5d-46e1-88ca-9cc37097b3f7": {
@@ -1166,8 +1264,12 @@
       "deploy": {
         "startCommand": null,
         "healthcheckPath": null,
-        "restartPolicyType": "ALWAYS",
-        "restartPolicyMaxRetries": 10
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "sh -c 'until nc -z \"$WAIT_HOST\" \"$WAIT_PORT\"; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
       },
       "source": {
         "repo": "https://github.com/BenIsenstein/pgonrails",
@@ -1336,7 +1438,7 @@
         },
         "STORAGE_S3_ENDPOINT": {
           "isOptional": false,
-          "defaultValue": "http://${{RustFS.RAILWAY_PRIVATE_DOMAIN}}:${{RustFS.PORT}}",
+          "defaultValue": "${{RustFS.S3_ENDPOINT}}",
           "description": "URL for S3-compatible storage."
         },
         "STORAGE_S3_FORCE_PATH_STYLE": {
@@ -1388,7 +1490,22 @@
           "isOptional": false,
           "defaultValue": "120",
           "description": "The time window in seconds a consumer has to download a storage object via signed url."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/storage/**"
+        ]
       }
     },
     "eeac71b6-b91c-4ba8-b13c-f5ba74ecee27": {
@@ -1432,7 +1549,7 @@
         },
         "SUPABASE_DB_URL": {
           "isOptional": false,
-          "defaultValue": "postgresql://postgres:${{Postgres.DB_SUPERUSER_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
+          "defaultValue": "${{Postgres.DB_PRIVATE_CONNECTION_STRING}}",
           "description": "Private url for directly querying Postgres."
         },
         "SUPABASE_PUBLISHABLE_KEYS": {
@@ -1452,7 +1569,7 @@
         },
         "SUPABASE_URL": {
           "isOptional": false,
-          "defaultValue": "http://${{Envoy.RAILWAY_PRIVATE_DOMAIN}}:${{Envoy.PORT}}",
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
           "description": "Private url of the Envoy API gateway."
         },
         "VERIFY_JWT": {
@@ -1460,6 +1577,11 @@
           "defaultValue": "false",
           "description": "Whether to verify if a JWT is legit on every request."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/functions/**"
+        ]
       }
     },
     "f1d2b7c6-2fa3-41fd-9913-8fa1acd764f5": {
@@ -1516,6 +1638,11 @@
           "defaultValue": "${{S3_SECRET}}",
           "description": "RustFS root secret key."
         },
+        "S3_ENDPOINT": {
+          "isOptional": false,
+          "defaultValue": "http://${{RAILWAY_PRIVATE_DOMAIN}}:${{PORT}}",
+          "description": "Private-network S3 endpoint, referenced by Storage and imgproxy."
+        },
         "S3_ID": {
           "isOptional": false,
           "defaultValue": "supa-storage-${{secret(8, \"abcdef0123456789\")}}",
@@ -1531,6 +1658,11 @@
           "defaultValue": "default-bucket",
           "description": "Bucket Supabase Storage writes to; created by RustFS Bucket Init."
         }
+      },
+      "build": {
+        "watchPatterns": [
+          "/rustfs/**"
+        ]
       }
     }
   }
