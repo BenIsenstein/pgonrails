@@ -45,6 +45,8 @@ services:
       LOGFLARE_SINGLE_TENANT: "true"
       LOGFLARE_SUPABASE_MODE: "true"
       LOGFLARE_FEATURE_FLAG_OVERRIDE: multibackend=true
+      # No load balancer to withdraw from: shut down right away on SIGTERM
+      LOGFLARE_SHUTDOWN_WITHDRAWAL_TIMEOUT_MS: "0"
 
       # Comment out the following two variables when switching to
       # the BigQuery backend for logs
@@ -76,5 +78,9 @@ services:
       KONG_HOST: ${KONG_HOST}
       KONG_PORT: ${KONG_PORT}
       LOGFLARE_PUBLIC_ACCESS_TOKEN: ${LOGFLARE_PUBLIC_ACCESS_TOKEN}
+      # Vector 0.57+ doesn't expand ${VAR} in vector.yml by default. This config
+      # relies on it for hosts, ports and LOGFLARE_PUBLIC_ACCESS_TOKEN. Since 0.62
+      # only string values are substituted.
+      VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION: "true"
     security_opt:
       - "label=disable"

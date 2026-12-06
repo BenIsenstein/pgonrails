@@ -28,9 +28,9 @@
           "description": "Anon JWT, validated at the gateway."
         },
         "ANON_KEY_ASYMMETRIC": {
-          "isOptional": true,
-          "defaultValue": "",
-          "description": "Opt-in ES256 anon JWT that Envoy swaps in for the publishable key. Leave empty to disable opaque key translation."
+          "isOptional": false,
+          "defaultValue": "${{Postgres.ANON_KEY_ASYMMETRIC}}",
+          "description": "ES256 anon JWT, owned by Postgres."
         },
         "AUTH_HOST": {
           "isOptional": false,
@@ -103,9 +103,9 @@
           "description": "Service-role JWT, validated at the gateway."
         },
         "SERVICE_ROLE_KEY_ASYMMETRIC": {
-          "isOptional": true,
-          "defaultValue": "",
-          "description": "Opt-in ES256 service-role JWT that Envoy swaps in for the secret key. Leave empty to disable opaque key translation."
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SERVICE_ROLE_KEY_ASYMMETRIC}}",
+          "description": "ES256 service-role JWT, owned by Postgres."
         },
         "STORAGE_HOST": {
           "isOptional": false,
@@ -172,6 +172,11 @@
         "rootDirectory": "/realtime"
       },
       "variables": {
+        "API_JWT_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
         "API_JWT_SECRET": {
           "isOptional": false,
           "defaultValue": "${{Postgres.JWT_SECRET}}",
@@ -181,6 +186,11 @@
           "isOptional": false,
           "defaultValue": "realtime",
           "description": "Realtime server name."
+        },
+        "CLUSTER_STRATEGIES": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Cluster peer discovery, disabled (empty) for a single node."
         },
         "DB_AFTER_CONNECT_QUERY": {
           "isOptional": false,
@@ -222,15 +232,15 @@
           "defaultValue": "true",
           "description": "Silence healthcheck request logs."
         },
-        "DNS_NODES": {
-          "isOptional": false,
-          "defaultValue": "''",
-          "description": "A list of DNS server nodes or resolvers to use for name resolution in distributed or clustered environments."
-        },
         "ERL_AFLAGS": {
           "isOptional": false,
           "defaultValue": "-proto_dist inet6_tcp",
           "description": "Set to either \"-proto_dist inet_tcp\" or \"-proto_dist inet6_tcp\" depending on whether or not your network uses IPv4 or IPv6, respectively."
+        },
+        "GEN_RPC_SOCKET_IP": {
+          "isOptional": false,
+          "defaultValue": "127.0.0.1",
+          "description": "Binds the internal gen_rpc listener to loopback: a single node has no cluster peers."
         },
         "METRICS_JWT_SECRET": {
           "isOptional": false,
@@ -241,6 +251,11 @@
           "isOptional": false,
           "defaultValue": "4000",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "RELEASE_COOKIE": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Erlang cookie. Leave empty for a single node: the entrypoint generates one on start. Set the same value on every node only when clustering."
         },
         "RLIMIT_NOFILE": {
           "isOptional": false,
@@ -338,6 +353,11 @@
           "defaultValue": "20",
           "description": "The number of server connections that PgBouncer maintains per database in its pool."
         },
+        "IGNORE_STARTUP_PARAMETERS": {
+          "isOptional": false,
+          "defaultValue": "extra_float_digits,search_path",
+          "description": "In transaction mode PgBouncer 1.26 can leak search_path between clients (pgbouncer#1635); ignore it instead."
+        },
         "LISTEN_ADDR": {
           "isOptional": false,
           "defaultValue": "*",
@@ -423,6 +443,36 @@
           "defaultValue": "postgres",
           "description": "Must be \"postgres\"."
         },
+        "GOTRUE_DB_MAX_IDLE_POOL_SIZE": {
+          "isOptional": false,
+          "defaultValue": "10",
+          "description": "Idle database connections kept open for reuse."
+        },
+        "GOTRUE_DB_MAX_POOL_SIZE": {
+          "isOptional": false,
+          "defaultValue": "10",
+          "description": "Maximum database connections. With GOTRUE_DB_MAX_IDLE_POOL_SIZE, keeps Auth from opening a new connection for every query."
+        },
+        "GOTRUE_DISABLE_SIGNUP": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Set to \"true\" to disable new user sign-ups."
+        },
+        "GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Allow anonymous sign-ins."
+        },
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Allow email sign-up and sign-in."
+        },
+        "GOTRUE_EXTERNAL_PHONE_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Allow phone sign-up and sign-in (requires an SMS provider)."
+        },
         "GOTRUE_JWT_ADMIN_ROLES": {
           "isOptional": false,
           "defaultValue": "service_role",
@@ -447,6 +497,11 @@
           "isOptional": false,
           "defaultValue": "${{API_EXTERNAL_URL}}",
           "description": "Issuer claim on JWTs minted by Auth."
+        },
+        "GOTRUE_JWT_KEYS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_KEYS}}",
+          "description": "Signing keys, owned by Postgres."
         },
         "GOTRUE_JWT_SECRET": {
           "isOptional": false,
@@ -563,6 +618,11 @@
           "defaultValue": "${{Site.SITE_URL}}",
           "description": "Public url for site for Auth redirects."
         },
+        "GOTRUE_SMS_AUTOCONFIRM": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Confirm phone sign-ups without an SMS OTP."
+        },
         "GOTRUE_SMTP_ADMIN_EMAIL": {
           "isOptional": true,
           "defaultValue": "",
@@ -592,6 +652,11 @@
           "isOptional": true,
           "defaultValue": "",
           "description": "SMTP user for authentication with the server."
+        },
+        "GOTRUE_URI_ALLOW_LIST": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Extra redirect URLs allowed after sign-in, comma-separated."
         },
         "PORT": {
           "isOptional": false,
@@ -649,6 +714,11 @@
           "defaultValue": "[::]:${{PORT}}",
           "description": "Defines the network interface and port that the server bind to when it starts."
         },
+        "IMGPROXY_FORMAT_QUALITY": {
+          "isOptional": false,
+          "defaultValue": "jpeg=80,avif=62,webp=80",
+          "description": "Output quality per format, matching the Supabase CLI."
+        },
         "IMGPROXY_IGNORE_SSL_VERIFICATION": {
           "isOptional": false,
           "defaultValue": "true",
@@ -659,6 +729,21 @@
           "defaultValue": "true",
           "description": "Enables progressive JPEG compression."
         },
+        "IMGPROXY_MAX_ANIMATION_FRAMES": {
+          "isOptional": false,
+          "defaultValue": "150",
+          "description": "Maximum frames kept from an animation."
+        },
+        "IMGPROXY_MAX_SRC_FILE_SIZE": {
+          "isOptional": false,
+          "defaultValue": "52428800",
+          "description": "Maximum source file size in bytes."
+        },
+        "IMGPROXY_MAX_SRC_RESOLUTION": {
+          "isOptional": false,
+          "defaultValue": "16.8",
+          "description": "Maximum source resolution in megapixels; all frames of an animation count."
+        },
         "IMGPROXY_S3_ENDPOINT": {
           "isOptional": false,
           "defaultValue": "${{RustFS.S3_ENDPOINT}}",
@@ -666,7 +751,7 @@
         },
         "IMGPROXY_USE_ETAG": {
           "isOptional": false,
-          "defaultValue": "true",
+          "defaultValue": "false",
           "description": "Enable or disable the use of ETag HTTP headers when serving images through the proxy."
         },
         "IMGPROXY_USE_S3": {
@@ -789,6 +874,16 @@
           "isOptional": true,
           "defaultValue": "",
           "description": "API key to use the AI assistant in Supabase Studio, billed to your OpenAI account."
+        },
+        "PGRST_DB_EXTRA_SEARCH_PATH": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PGRST_DB_EXTRA_SEARCH_PATH}}",
+          "description": "Shown in the Data API settings, owned by PostgREST."
+        },
+        "PGRST_DB_MAX_ROWS": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PGRST_DB_MAX_ROWS}}",
+          "description": "Shown in the Data API settings, owned by PostgREST."
         },
         "PGRST_DB_SCHEMAS": {
           "isOptional": false,
@@ -1060,6 +1155,11 @@
         }
       },
       "variables": {
+        "ANON_KEY_ASYMMETRIC": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in ES256 anon JWT that Envoy swaps in for the publishable key. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
         "DB_AUTHENTICATOR_PASSWORD": {
           "isOptional": false,
           "defaultValue": "${{secret(32)}}",
@@ -1114,6 +1214,16 @@
           "isOptional": false,
           "defaultValue": "3600",
           "description": "Lifetime of access tokens, in seconds."
+        },
+        "JWT_JWKS": {
+          "isOptional": true,
+          "defaultValue": "{\"keys\":[]}",
+          "description": "Opt-in asymmetric signing: JWKS for token verification (EC public + legacy symmetric). The empty set keeps HS256-only verification. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "JWT_KEYS": {
+          "isOptional": true,
+          "defaultValue": "[]",
+          "description": "Opt-in asymmetric signing: JSON array of signing JWKs (EC private + legacy symmetric). \"[]\" keeps HS256-only signing. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
         },
         "JWT_SECRET": {
           "isOptional": false,
@@ -1170,6 +1280,11 @@
           "defaultValue": "${{PORT}}",
           "description": "Port that Postgres listens at."
         },
+        "SERVICE_ROLE_KEY_ASYMMETRIC": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in ES256 service-role JWT that Envoy swaps in for the secret key. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
         "SUPABASE_ANON_KEY": {
           "isOptional": false,
           "defaultValue": "",
@@ -1178,12 +1293,12 @@
         "SUPABASE_PUBLISHABLE_KEY": {
           "isOptional": true,
           "defaultValue": "",
-          "description": "Opt-in opaque publishable API key (sb_publishable_...). Requires the asymmetric keys on Envoy as well. Leave empty to use the legacy anon key only."
+          "description": "Opt-in opaque publishable API key (sb_publishable_...). Requires the asymmetric keys as well. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
         },
         "SUPABASE_SECRET_KEY": {
           "isOptional": true,
           "defaultValue": "",
-          "description": "Opt-in opaque secret API key (sb_secret_...). Requires the asymmetric keys on Envoy as well. Leave empty to use the legacy service-role key only."
+          "description": "Opt-in opaque secret API key (sb_secret_...). Requires the asymmetric keys as well. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
         },
         "SUPABASE_SERVICE_KEY": {
           "isOptional": false,
@@ -1226,9 +1341,19 @@
           "defaultValue": "anon",
           "description": "Anon role used in JWTs."
         },
+        "PGRST_DB_EXTRA_SEARCH_PATH": {
+          "isOptional": false,
+          "defaultValue": "public",
+          "description": "Extra schemas added to the search path of every request."
+        },
+        "PGRST_DB_MAX_ROWS": {
+          "isOptional": false,
+          "defaultValue": "1000",
+          "description": "Maximum rows returned by a single request."
+        },
         "PGRST_DB_SCHEMAS": {
           "isOptional": false,
-          "defaultValue": "public,storage,graphql_public",
+          "defaultValue": "public,graphql_public",
           "description": "Schemas within Postgres that PostgREST is permitted to expose via RESTful API."
         },
         "PGRST_DB_URI": {
@@ -1236,15 +1361,10 @@
           "defaultValue": "postgres://authenticator:${{Postgres.DB_AUTHENTICATOR_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
           "description": "Private connection string for Postgres."
         },
-        "PGRST_DB_USE_LEGACY_GUCS": {
-          "isOptional": false,
-          "defaultValue": "false",
-          "description": "Whether to use legacy Grand Unified Scheme (GUC) variables. Keep set to \"false\"."
-        },
         "PGRST_JWT_SECRET": {
           "isOptional": false,
           "defaultValue": "${{Postgres.JWT_SECRET}}",
-          "description": "Project JWT secret."
+          "description": "PostgREST accepts a symmetric secret or a JWKS. When enabling asymmetric keys, change this to ${{Postgres.JWT_JWKS}} (it includes the legacy symmetric key)."
         },
         "PGRST_SERVER_HOST": {
           "isOptional": false,
@@ -1391,20 +1511,20 @@
           "defaultValue": "http://${{imgproxy.RAILWAY_PRIVATE_DOMAIN}}:${{imgproxy.PORT}}",
           "description": "Private url for imgproxy."
         },
+        "JWT_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
         "PGRST_JWT_SECRET": {
           "isOptional": false,
           "defaultValue": "${{Postgres.JWT_SECRET}}",
-          "description": "JWT secret used to verify tokens forwarded to PostgREST."
+          "description": "JWT secret used to verify tokens forwarded to PostgREST. When enabling asymmetric keys, change this to ${{Postgres.JWT_JWKS}} (it includes the legacy symmetric key)."
         },
         "PORT": {
           "isOptional": false,
           "defaultValue": "5000",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
-        },
-        "POSTGREST_URL": {
-          "isOptional": false,
-          "defaultValue": "http://${{PostgREST.RAILWAY_PRIVATE_DOMAIN}}:${{PostgREST.PORT}}",
-          "description": "Private url for PostgREST."
         },
         "REQUEST_ALLOW_X_FORWARDED_PATH": {
           "isOptional": false,
@@ -1508,7 +1628,7 @@
         },
         "UPLOAD_SIGNED_URL_EXPIRATION_TIME": {
           "isOptional": false,
-          "defaultValue": "120",
+          "defaultValue": "7200",
           "description": "The time window in seconds a consumer has to download a storage object via signed url."
         },
         "WAIT_HOST": {
@@ -1571,6 +1691,16 @@
           "isOptional": false,
           "defaultValue": "${{Postgres.DB_PRIVATE_CONNECTION_STRING}}",
           "description": "Private url for directly querying Postgres."
+        },
+        "SUPABASE_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
+        "SUPABASE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public API URL, exposed to functions."
         },
         "SUPABASE_PUBLISHABLE_KEYS": {
           "isOptional": false,

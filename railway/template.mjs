@@ -48,7 +48,7 @@ export function check(config) {
       }
 
       if (SECRET_NAME.test(key) && value !== "") {
-        const literal = value.replace(REF, "").replace(/[{}":,\s]|default|supa-storage-/g, "");
+        const literal = value.replace(REF, "").replace(/[{}\[\]":,\s]|default|keys|supa-storage-/g, "");
         if (literal !== "") errors.push(`${id}: secret-looking variable has a literal value`);
       }
 

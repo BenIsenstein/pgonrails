@@ -6,9 +6,6 @@ _transform: true
 ###
 consumers:
   - username: DASHBOARD
-    basicauth_credentials:
-      - username: '$DASHBOARD_USERNAME'
-        password: '$DASHBOARD_PASSWORD'
   - username: anon
     keyauth_credentials:
       - key: $SUPABASE_ANON_KEY
@@ -26,6 +23,14 @@ acls:
     group: anon
   - consumer: service_role
     group: admin
+
+###
+### Dashboard credentials
+###
+basicauth_credentials:
+  - consumer: DASHBOARD
+    username: '$DASHBOARD_USERNAME'
+    password: '$DASHBOARD_PASSWORD'
 
 ###
 ### API Routes
@@ -72,7 +77,6 @@ services:
           - /auth/v1/.well-known/jwks.json
     plugins:
       - name: cors
-
   - name: auth-v1-open-well-known-oauth
     _comment: 'Auth: /auth/v1/.well-known/oauth-authorization-server -> http://auth:9999/.well-known/oauth-authorization-server'
     url: http://$AUTH_HOST:$AUTH_PORT/.well-known/oauth-authorization-server
@@ -114,6 +118,24 @@ services:
     plugins:
       - name: cors
 
+  ## OAuth 2.1 server endpoints that third-party clients call without an
+  ## API key. The consent endpoints (/oauth/authorizations/...) stay on the
+  ## secure auth-v1 route.
+  - name: auth-v1-open-oauth
+    _comment: 'Auth: /auth/v1/oauth/{authorize,clients/register,token,userinfo} -> http://auth:9999/oauth/*'
+    url: http://$AUTH_HOST:$AUTH_PORT/
+    routes:
+      - name: auth-v1-open-oauth
+        strip_path: false
+        paths:
+          - /auth/v1/oauth/(?<endpoint>authorize|clients/register|token|userinfo)$
+    plugins:
+      - name: cors
+      - name: request-transformer
+        config:
+          replace:
+            uri: /oauth/$(uri_captures.endpoint)
+
   ## Secure Auth routes
   - name: auth-v1
     _comment: 'Auth: /auth/v1/* -> http://auth:9999/*'
@@ -145,7 +167,7 @@ services:
 
   ## OpenAPI root - admin only
   - name: rest-v1-openapi
-    _comment: 'PostgREST OpenAPI root: /rest/v1/ -> http://rest:3000/ (admin only). See https://github.com/orgs/supabase/discussions/42949'
+    _comment: 'PostgREST OpenAPI root: /rest/v1/ -> <http://rest:3000/> (admin only). See <https://github.com/orgs/supabase/discussions/42949>'
     url: http://$REST_HOST:$REST_PORT/
     routes:
       - name: rest-v1-openapi-root
@@ -170,7 +192,7 @@ services:
           allow:
             - admin
 
-  # Secure PostgREST routes
+  ## Secure PostgREST routes
   - name: rest-v1
     _comment: 'PostgREST: /rest/v1/* -> http://rest:3000/*'
     url: http://$REST_HOST:$REST_PORT/
@@ -198,6 +220,21 @@ services:
           allow:
             - admin
             - anon
+      # Sandboxes responses, since Studio shares this origin: a document opened
+      # from these routes can't run script or submit forms. Subresources (<img>,
+      # fetch, downloads) ignore the policy. media-src 'self' lets the browser's player
+      # load audio and video opened directly, and style-src 'unsafe-inline' keeps
+      # inline styles in SVG files. `&sandbox_response` is a YAML anchor:
+      # the storage-v1 and functions-v1 services below reuse this same Lua code
+      # through the `*sandbox_response` alias, which YAML expands into a copy.
+      - name: post-function
+        config:
+          header_filter:
+            - &sandbox_response |
+              kong.response.set_header(
+                "Content-Security-Policy",
+                "default-src 'none'; media-src 'self'; style-src 'unsafe-inline'; sandbox"
+              )
 
   ## Secure GraphQL routes
   - name: graphql-v1
@@ -319,9 +356,9 @@ services:
           allow:
             - admin
             - anon
-  
+
   ## Storage API endpoint (with Authorization header transformation).
-  ## No key-auth — S3 protocol requests don't carry an apikey header.
+  ## No key-auth - S3 protocol requests don't carry an apikey header.
   ##
   ## The request-transformer translates opaque API keys to asymmetric JWTs
   ## and passes through existing Authorization headers (user JWTs, AWS SigV4).
@@ -355,6 +392,9 @@ services:
               if auth == nil or auth == "" or auth:find("^%s*$") then
                 kong.service.request.clear_header("authorization")
               end
+          header_filter:
+            # Same Lua code as the rest-v1 service (YAML alias of `&sandbox_response`)
+            - *sandbox_response
 
   ## Edge Functions routes
   ##
@@ -372,6 +412,9 @@ services:
   ## The request-transformer strips any client-supplied `sb-api-key` (anti-spoof)
   ## and re-adds the translated value; on no match the Lua expression yields nil
   ## (an empty header) which the post-function then removes.
+  ##
+  ## No `cors`: functions handle CORS themselves, as on the platform. Preflights
+  ## reach the function and its responses pass through unchanged.
   - name: functions-v1
     _comment: 'Edge Functions: /functions/v1/* -> http://functions:9000/*'
     url: http://$FUNCTIONS_HOST:$FUNCTIONS_PORT/
@@ -383,7 +426,6 @@ services:
         paths:
           - /functions/v1/
     plugins:
-      - name: cors
       - name: request-transformer
         config:
           remove:
@@ -400,6 +442,9 @@ services:
               if v == nil or v == "" or v:find("^%s*$") then
                 kong.service.request.clear_header("sb-api-key")
               end
+          header_filter:
+            # Same Lua code as the rest-v1 service (YAML alias of `&sandbox_response`)
+            - *sandbox_response
 
   ## OAuth 2.0 Authorization Server Metadata (RFC 8414)
   - name: well-known-oauth
@@ -418,15 +463,15 @@ services:
   ## If external access is needed, add routes with key-auth matching Logflare's x-api-key auth.
   # - name: analytics-v1-api
   #   _comment: 'Analytics: /analytics/v1/api/endpoints/* -> http://logflare:4000/api/endpoints/*'
-  #   url: http://$ANALYTICS_HOST:$ANALYTICS_PORT/api/endpoints
+  #   url: http://analytics:4000/api/endpoints
   #   routes:
   #     - name: analytics-v1-api
   #       strip_path: true
   #       paths:
   #         - /analytics/v1/api/endpoints/
   # - name: analytics-v1
-  #   _comment: 'Analytics: /analytics/v1/* -> http://analytics:4000/*'
-  #   url: http://$ANALYTICS_HOST:$ANALYTICS_PORT/
+  #   _comment: 'Analytics: /analytics/v1/* -> http://logflare:4000/*'
+  #   url: http://analytics:4000/
   #   routes:
   #     - name: dashboard-v1-all
   #       strip_path: true
@@ -440,7 +485,7 @@ services:
 
   ## Secure Database routes
   - name: meta
-    _comment: 'pg-meta: /pg/* -> http://meta:8080/*'
+    _comment: 'pg-meta: /pg/* -> http://pg-meta:8080/*'
     url: http://$META_HOST:$META_PORT/
     routes:
       - name: meta-all
@@ -457,7 +502,7 @@ services:
           allow:
             - admin
 
-    ## Block access to /api/mcp
+  ## Block access to /api/mcp
   - name: mcp-blocker
     _comment: 'Block direct access to /api/mcp'
     url: http://$STUDIO_HOST:$STUDIO_PORT/api/mcp
@@ -491,7 +536,6 @@ services:
       # 1. Comment out the 'request-termination' section above
       # 2. Uncomment the entire section below, including 'deny'
       # 3. Add your local IPs to the 'allow' list
-      #- name: cors
       #- name: ip-restriction
       #  config:
       #    allow:
@@ -500,6 +544,7 @@ services:
       #    deny: []
 
   ## Protected Dashboard - catch all remaining routes
+  ## No cors plugin: only Studio's own pages call these routes, from the same origin.
   - name: dashboard
     _comment: 'Studio: /* -> http://studio:3000/*'
     url: http://$STUDIO_HOST:$STUDIO_PORT/
@@ -509,7 +554,6 @@ services:
         paths:
           - /
     plugins:
-      - name: cors
       - name: basic-auth
         config:
           hide_credentials: true
