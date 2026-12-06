@@ -37,6 +37,7 @@ interface TemplateConfig {
 interface ServiceConfig {
   name: string;
   icon?: string;
+  build?: unknown;
   deploy?: unknown;
   source?: unknown;
   networking?: unknown;
@@ -336,6 +337,7 @@ export function buildDeploymentPayload(
     const serviceConfig: Record<string, unknown> = {
       icon: serviceObj.icon,
       name: serviceObj.name,
+      build: serviceObj.build,
       deploy: serviceObj.deploy,
       source: serviceObj.source,
       networking: serviceObj.networking,
@@ -566,7 +568,7 @@ async function fetchServiceInstances(
 
 async function updateWatchPatterns(
   serviceId: string,
-  rootDirectory: string,
+  watchPatterns: string[],
   token: string
 ): Promise<boolean> {
   const query = `mutation serviceInstanceUpdate($serviceId: String!, $input: ServiceInstanceUpdateInput!) {
@@ -578,7 +580,7 @@ async function updateWatchPatterns(
     {
       serviceId,
       input: {
-        watchPatterns: [`${rootDirectory}/**/*`],
+        watchPatterns,
       },
     },
     token
@@ -587,17 +589,26 @@ async function updateWatchPatterns(
   return data.serviceInstanceUpdate;
 }
 
+// Re-apply the template's watch patterns after ejecting (e.g. Studio also watches
+// functions/functions), falling back to the service's root directory.
 async function configureWatchPatterns(
   projectId: string,
+  templateConfig: TemplateConfig,
   token: string
 ): Promise<void> {
   const instances = await fetchServiceInstances(projectId, token);
+  const templatePatterns = new Map(
+    Object.values(templateConfig.services).map((s) => [
+      s.name,
+      (s.build as { watchPatterns?: string[] } | undefined)?.watchPatterns,
+    ])
+  );
 
   for (const instance of instances) {
     spinner.update(`Configuring CI/CD for "${instance.serviceName}"...`);
     const success = await updateWatchPatterns(
       instance.serviceId,
-      instance.rootDirectory,
+      templatePatterns.get(instance.serviceName) ?? [`${instance.rootDirectory}/**/*`],
       token
     );
 
@@ -722,7 +733,7 @@ async function main() {
 
   // Step 10: Configure CI/CD
   spinner.start("Configuring CI/CD watch patterns...");
-  await configureWatchPatterns(projectId, token);
+  await configureWatchPatterns(projectId, templateConfig, token);
   spinner.stop("CI/CD configured");
 
   // Step 11: Fetch and display results

@@ -248,12 +248,13 @@ describe("buildDeploymentPayload", () => {
     expect(services["svc-1"].variables).toEqual({});
   });
 
-  test("preserves service metadata (icon, deploy, source, etc.)", () => {
+  test("preserves service metadata (icon, build, deploy, source, etc.)", () => {
     const templateConfig = {
       services: {
         "svc-1": {
           name: "Postgres",
           icon: "database",
+          build: { watchPatterns: ["/db/**"] },
           deploy: { startCommand: "start" },
           source: { repo: "test/repo" },
           networking: { port: 5432 },
@@ -268,6 +269,7 @@ describe("buildDeploymentPayload", () => {
     const svc = services["svc-1"];
 
     expect(svc.icon).toBe("database");
+    expect(svc.build).toEqual({ watchPatterns: ["/db/**"] });
     expect(svc.deploy).toEqual({ startCommand: "start" });
     expect(svc.source).toEqual({ repo: "test/repo" });
     expect(svc.networking).toEqual({ port: 5432 });
@@ -295,7 +297,7 @@ describe("buildDeploymentPayload", () => {
 
     const result = buildDeploymentPayload(templateConfig, mockTokens);
     const input = result.variables.input as any;
-    expect(input.templateId).toBe("5e14ce66-9fb7-472e-ac44-15067d57cedc");
+    expect(input.templateId).toBe("f6965ebc-7a84-4cad-8070-c36ee3d4c9fd");
   });
 
   test("handles multiple services correctly", () => {
