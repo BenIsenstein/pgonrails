@@ -85,7 +85,7 @@ For the hackers. Configure every aspect of your Supabase application and version
 5. On each service, turn on `Wait For CI` and add `Watch Paths` to make CI/CD more targeted.
 
 - A service's watch path should be its own `Root Directory`, which can be found at the top of the `Settings` panel, followed by `/**/*`. For example, the `Site` service builds from the `/site` directory within this repo, therefore its watch path is `/site/**/*`.
-- You must manually do this on all 13 services in your project in order to configure Railway's CI/CD.
+- You must manually do this on all 14 services in your project in order to configure Railway's CI/CD.
 
 ![CI and Watch Paths](https://github.com/BenIsenstein/pgonrails-media/blob/main/CI_and_Watch_Paths.gif)
 
@@ -98,6 +98,26 @@ For the hackers. Configure every aspect of your Supabase application and version
 ![Use Supabase Studio](https://github.com/BenIsenstein/pgonrails-media/blob/main/Use_Supabase_Studio.gif)
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/pg-on-rails?referralCode=benisenstein&utm_medium=integration&utm_source=template&utm_campaign=generic)
+
+### Maintaining the template
+
+The published template's configuration lives in [`railway/template.json`](railway/template.json). Edit that file, then:
+
+```bash
+node railway/template.mjs check   # validate references, defaults, descriptions, no literal secrets
+node railway/template.mjs diff    # compare with the published template (needs RAILWAY_API_TOKEN)
+node railway/template.mjs push    # replace the published template's configuration
+```
+
+Don't regenerate the template from a project: Railway's "Generate Template from Project" drops every literal value, including ports and `secret()` generators.
+
+Railway templates can't carry shared variables, so each value used by more than one service has a single owner and everything else references it:
+
+- `Postgres` owns the database passwords, `JWT_SECRET` and the API keys (`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the opt-in `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SECRET_KEY`)
+- `RustFS` owns the S3 credentials and bucket name
+- `Postgres Meta` owns `CRYPTO_KEY`, `PostgREST` owns `PGRST_DB_SCHEMAS`, `Supabase Auth` owns the password reauthentication flag
+
+Secrets are generated per deploy with `${{secret()}}`. The only inputs a deployer must provide are the three JWT values on `Postgres`, which `npx create-pgonrails` generates for you.
 
 ## Frontend included with seamless dev mode
 
