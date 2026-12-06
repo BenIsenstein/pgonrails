@@ -765,6 +765,16 @@
           "defaultValue": "false",
           "description": "Not using Logflare analytics on Railway"
         },
+        "GIT_SOURCE_REF": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Build arg: commit, branch or tag to fetch edge functions from. Leave empty to use the commit Railway is building."
+        },
+        "GIT_SOURCE_REPO": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Build arg: git URL to fetch edge functions from. Leave empty to use the repo Railway builds from. For a private repo, use a URL with a read-only token."
+        },
         "HOSTNAME": {
           "isOptional": false,
           "defaultValue": "::",
@@ -773,7 +783,7 @@
         "IS_DEPLOYMENT": {
           "isOptional": false,
           "defaultValue": "true",
-          "description": "Build arg: bake a read-only copy of functions/functions into the image so the Edge Functions page works without the local bind mount."
+          "description": "Build arg: bake a read-only copy of functions/functions into the image so the Edge Functions page works without the local bind mount. Fetched from GIT_SOURCE_REPO@GIT_SOURCE_REF, defaulting to the repo and commit Railway is building."
         },
         "OPENAI_API_KEY": {
           "isOptional": true,
