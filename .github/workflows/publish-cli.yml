@@ -1,0 +1,56 @@
+name: Publish CLI
+
+# Publishes packages/cli (create-pgonrails) to npm when a tag like cli-v1.2.0 is pushed:
+#   1. bump "version" in packages/cli/package.json and commit
+#   2. git tag cli-v<version> && git push origin cli-v<version>
+#
+# Authenticates with npm trusted publishing (OIDC): no npm token, no 2FA prompt.
+# npm only accepts publishes from this repo and this workflow filename, so keep the
+# name publish-cli.yml in sync with the trusted publisher settings on npmjs.com.
+
+on:
+  push:
+    tags:
+      - "cli-v*"
+
+permissions:
+  contents: read
+  id-token: write # OIDC token for npm trusted publishing (and provenance)
+
+concurrency:
+  group: publish-cli
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: packages/cli
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: oven-sh/setup-bun@v2
+
+      # Trusted publishing needs npm 11.5.1 or later; Node 26 ships npm 11.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Check the tag matches package.json
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "${GITHUB_REF_NAME}" != "cli-v${version}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} doesn't match package.json version ${version} (expected cli-v${version})."
+            exit 1
+          fi
+
+      - run: bun install --frozen-lockfile
+
+      - run: bun test
+
+      # prepublishOnly runs `bun run build`, so dist/ is built from this commit.
+      - run: npm publish
