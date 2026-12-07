@@ -1,0 +1,11 @@
+{
+  "docker-compose.yml:storage": {
+    "GLOBAL_S3_BUCKET": "Legacy alias: we set STORAGE_S3_BUCKET",
+    "REGION": "Only a fallback for STORAGE_S3_REGION, which we set",
+    "ENABLE_IMAGE_TRANSFORMATION": "Legacy alias: we set IMAGE_TRANSFORMATION_ENABLED",
+    "FILE_STORAGE_BACKEND_PATH": "Filesystem backend only; pgonrails uses the S3 backend (RustFS) by default"
+  },
+  "docker-compose.yml:imgproxy": {
+    "IMGPROXY_LOCAL_FILESYSTEM_ROOT": "Filesystem backend only; imgproxy reads from RustFS over S3"
+  }
+}

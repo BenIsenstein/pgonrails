@@ -347,6 +347,7 @@ congruent:
 
 Keep these files byte-identical to upstream apart from the transform, whitespace
 included, so `diff upstream ours` shows only pgonrails' intentional changes.
+`upstream/drift.mjs` encodes these transforms and checks them (see `upstream/README.md`).
 
 Other tests, utils and the override files were 3-way merged
 (`git merge-file ours upstream-0.8.3 upstream-0.8.6`).

@@ -572,6 +572,12 @@ services:
     restart: unless-stopped
     ports:
       - 6432:${PGBOUNCER_PORT}
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', 'localhost', '-p', '${PGBOUNCER_PORT}']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     depends_on:
       db:
         condition: service_healthy
@@ -583,12 +589,16 @@ services:
       DB_PASSWORD: ${DB_PGBOUNCER_PASSWORD}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
 
       AUTH_QUERY: SELECT * FROM pgbouncer.get_auth($1)
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       MAX_CLIENT_CONN: 100
       DEFAULT_POOL_SIZE: 20
+      # Only the `pgbouncer` role may run get_auth / the admin console.
+      ADMIN_USERS: pgbouncer
+      STATS_USERS: pgbouncer
       # PgBouncer 1.26 accepts search_path in startup parameters, and in
       # transaction mode it can leak between clients on Postgres 17 and earlier
       # (pgbouncer/pgbouncer#1635). Ignore it instead: such clients get the

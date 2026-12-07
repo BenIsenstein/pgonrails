@@ -318,6 +318,11 @@
         }
       },
       "variables": {
+        "ADMIN_USERS": {
+          "isOptional": false,
+          "defaultValue": "pgbouncer",
+          "description": "Only the pgbouncer role may use the admin console."
+        },
         "AUTH_QUERY": {
           "isOptional": false,
           "defaultValue": "SELECT * FROM pgbouncer.get_auth($1)",
@@ -332,6 +337,11 @@
           "isOptional": false,
           "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
           "description": "Private network host for Postgres."
+        },
+        "DB_NAME": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_NAME}}",
+          "description": "Database PgBouncer pools, owned by Postgres."
         },
         "DB_PASSWORD": {
           "isOptional": false,
@@ -387,6 +397,11 @@
           "isOptional": false,
           "defaultValue": "5432",
           "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "STATS_USERS": {
+          "isOptional": false,
+          "defaultValue": "pgbouncer",
+          "description": "Only the pgbouncer role may read pool stats."
         }
       },
       "build": {
