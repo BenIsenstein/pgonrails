@@ -1,4 +1,4 @@
-FROM rustfs/rustfs:1.0.1
+FROM rustfs/rustfs:1.0.6
 
 # The image defaults to USER rustfs (uid 10001). That's fine for a Docker
 # named volume (Docker chowns it to match on first use), but platforms that
