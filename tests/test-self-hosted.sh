@@ -488,11 +488,11 @@ check "Functions reject non-sb_ apikey (Server SDK)" "401" \
 
 # A main worker crash exits the edge-runtime process and Docker restarts it,
 # after which the requests above can still pass. Catch that here.
-if command -v docker >/dev/null 2>&1; then
+if command -v docker >/dev/null 2>&1 && [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
     fn_restarts=$(docker inspect -f '{{.RestartCount}}' "$(docker compose ps -q functions 2>/dev/null)" 2>/dev/null || echo missing)
     check "Functions container has not restarted" "0" "$fn_restarts"
 else
-    echo "  SKIP: docker not available"
+    echo "  SKIP: no local docker compose stack"
 fi
 
 # ---------------------------------------------
@@ -568,7 +568,7 @@ check "Realtime /api/openapi blocked" "403" \
 
 echo ""
 echo "--- Database pooler (transaction mode) ---"
-if command -v docker >/dev/null 2>&1; then
+if command -v docker >/dev/null 2>&1 && [ -n "$(docker compose ps -q 2>/dev/null)" ]; then
     pg_password=$(grep '^DB_SUPERUSER_PASSWORD=' .env | cut -d= -f2-)
     pgbouncer_port=$(grep '^PGBOUNCER_PORT=' .env | cut -d= -f2-)
     pooler_tenant_id=$(grep '^POOLER_TENANT_ID=' .env | cut -d= -f2-)
@@ -593,7 +593,7 @@ if command -v docker >/dev/null 2>&1; then
         check "Pooler running (supavisor or pgbouncer)" "true" "false"
     fi
 else
-    echo "  SKIP: docker not available"
+    echo "  SKIP: no local docker compose stack"
 fi
 
 # ---------------------------------------------
