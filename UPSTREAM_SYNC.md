@@ -335,13 +335,18 @@ congruent:
 | pgonrails file | Upstream file | Transform |
 |---|---|---|
 | `envoy/lds.template.yaml` | `volumes/api/envoy/lds.template.yaml` | Realtime `host_rewrite_literal` → `${REALTIME_HOST}` |
-| `envoy/cds.template.yaml` | `volumes/api/envoy/cds.yaml` | hosts/ports → `${X_HOST}`/`${X_PORT}` (hand-kept) |
+| `envoy/cds.template.yaml` | `volumes/api/envoy/cds.yaml` | `address`/`port_value` → `${X_HOST}`/`${X_PORT}` |
+| `envoy/envoy.yaml` | `volumes/api/envoy/envoy.yaml` | none (copied) |
+| `envoy/docker-entrypoint.sh` | `volumes/api/envoy/docker-entrypoint.sh` | adds the `REALTIME_HOST` substitution and cds templating |
 | `kong/kong.yml` | `volumes/api/kong.yml` | `http://svc:port` → `http://$X_HOST:$X_PORT` outside comments |
 | `vector/vector.yml` | `volumes/logs/vector.yml` | listen address, container names, substring routing, analytics URL |
 | `functions/functions/main/`, `deno.jsonc`, `hello/` | `volumes/functions/...` | none (copied) |
 | `realtime/docker-entrypoint.sh` | `volumes/realtime/docker-entrypoint.sh` | none (baked into the image) |
 | `caddy/Caddyfile` | `volumes/proxy/caddy/Caddyfile` | none |
 | `tests/test-self-hosted.sh`, new `test-functions-cors.sh`, `test-response-sandbox.sh` | `tests/` | container lookups via `docker compose`, pgonrails env names and paths |
+
+Keep these files byte-identical to upstream apart from the transform, whitespace
+included, so `diff upstream ours` shows only pgonrails' intentional changes.
 
 Other tests, utils and the override files were 3-way merged
 (`git merge-file ours upstream-0.8.3 upstream-0.8.6`).

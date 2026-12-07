@@ -3,7 +3,6 @@ resources:
     name: auth
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -18,6 +17,7 @@ resources:
                   socket_address:
                     address: ${AUTH_HOST}
                     port_value: ${AUTH_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -36,7 +36,6 @@ resources:
     name: rest
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -51,6 +50,7 @@ resources:
                   socket_address:
                     address: ${REST_HOST}
                     port_value: ${REST_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -69,7 +69,6 @@ resources:
     name: realtime
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -82,8 +81,13 @@ resources:
             - endpoint:
                 address:
                   socket_address:
+                    # Use the Compose service name, not the container name, so the
+                    # lookup is a single label and covered by `dns_opt` on api-gw.
+                    # Realtime reads its tenant from the Host header, which the
+                    # routes set with `host_rewrite_literal`.
                     address: ${REALTIME_HOST}
                     port_value: ${REALTIME_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -102,7 +106,6 @@ resources:
     name: storage
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -117,6 +120,7 @@ resources:
                   socket_address:
                     address: ${STORAGE_HOST}
                     port_value: ${STORAGE_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -135,7 +139,6 @@ resources:
     name: functions
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -150,6 +153,7 @@ resources:
                   socket_address:
                     address: ${FUNCTIONS_HOST}
                     port_value: ${FUNCTIONS_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -167,7 +171,6 @@ resources:
     name: meta
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -182,6 +185,7 @@ resources:
                   socket_address:
                     address: ${META_HOST}
                     port_value: ${META_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
@@ -200,7 +204,6 @@ resources:
     name: studio
     connect_timeout: 5s
     type: STRICT_DNS
-    ignore_health_on_host_removal: true
     dns_refresh_rate: 5s
     dns_failure_refresh_rate:
       base_interval: 1s
@@ -215,6 +218,7 @@ resources:
                   socket_address:
                     address: ${STUDIO_HOST}
                     port_value: ${STUDIO_PORT}
+    ignore_health_on_host_removal: true
     health_checks:
       - timeout: 2s
         interval: 5s
