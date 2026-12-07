@@ -82,10 +82,9 @@ For the hackers. Configure every aspect of your Supabase application and version
 
 ![Eject](https://github.com/BenIsenstein/pgonrails-media/blob/main/Eject.gif)
 
-5. On each service, turn on `Wait For CI` and add `Watch Paths` to make CI/CD more targeted.
+5. On each service, turn on `Wait For CI` to make CI/CD more targeted.
 
-- A service's watch path should be its own `Root Directory`, which can be found at the top of the `Settings` panel, followed by `/**/*`. For example, the `Site` service builds from the `/site` directory within this repo, therefore its watch path is `/site/**/*`.
-- You must manually do this on all 13 services in your project in order to configure Railway's CI/CD.
+- `Watch Paths` come preconfigured from the template: each service rebuilds only when its own directory changes (e.g. `/site/**`). `Supabase Studio` also watches `/functions/functions/**`, because it bakes a read-only copy of your edge functions into its image.
 
 ![CI and Watch Paths](https://github.com/BenIsenstein/pgonrails-media/blob/main/CI_and_Watch_Paths.gif)
 
@@ -98,6 +97,29 @@ For the hackers. Configure every aspect of your Supabase application and version
 ![Use Supabase Studio](https://github.com/BenIsenstein/pgonrails-media/blob/main/Use_Supabase_Studio.gif)
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/pg-on-rails?referralCode=benisenstein&utm_medium=integration&utm_source=template&utm_campaign=generic)
+
+### Maintaining the template
+
+The published template's configuration lives in [`railway/template.json`](railway/template.json). Edit that file, then:
+
+```bash
+node railway/template.mjs check   # validate references, defaults, descriptions, no literal secrets
+node railway/template.mjs diff    # compare with the published template (needs RAILWAY_API_TOKEN)
+node railway/template.mjs push    # replace the published template's configuration
+```
+
+Don't regenerate the template from a project: Railway's "Generate Template from Project" drops every literal value, including ports and `secret()` generators.
+
+Railway templates can't carry shared variables, so each value used by more than one service has a single owner and everything else references it:
+
+- `Postgres` owns the database passwords, `JWT_SECRET` and the API keys (`SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and the opt-in `SUPABASE_PUBLISHABLE_KEY` / `SUPABASE_SECRET_KEY`)
+- `Envoy` owns the gateway URLs (`SUPABASE_PUBLIC_URL`, `SUPABASE_PRIVATE_URL`)
+- `RustFS` owns the S3 credentials, bucket name and `S3_ENDPOINT`
+- `Postgres Meta` owns `CRYPTO_KEY`, `PostgREST` owns `PGRST_DB_SCHEMAS`, `Site` owns `SITE_URL`, `Supabase Auth` owns the password reauthentication flag
+
+Secrets are generated per deploy with `${{secret()}}`. The only inputs a deployer must provide are the three JWT values on `Postgres`, which `npx create-pgonrails` generates for you.
+
+Railway starts every service at once; references don't order deploys. Services that can't start without a dependency wait for it in a Railway pre-deploy command, which runs in the service's own image on the private network before the new deployment starts. `Supabase Auth`, `Supabase Storage` and `Supabase Realtime` wait for `Postgres`, and `Site` waits for `Supabase Storage` (`WAIT_HOST` / `WAIT_PORT`). The Docker images stay platform-agnostic: docker compose uses `depends_on` instead.
 
 ## Frontend included with seamless dev mode
 

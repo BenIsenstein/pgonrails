@@ -47,8 +47,10 @@ services:
   studio:
     build: ./studio
     restart: unless-stopped
+    # Reap zombie processes left by timed-out healthchecks
+    init: true
     healthcheck:
-      test: [ "CMD-SHELL", "node -e \"fetch('http://localhost:${STUDIO_PORT}/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})\"" ]
+      test: [ "CMD", "node", "-e", "fetch('http://localhost:${STUDIO_PORT}/api/platform/profile').then((r) => {if (r.status !== 200) throw new Error(r.status)})" ]
       timeout: 10s
       interval: 5s
       retries: 3
@@ -75,6 +77,8 @@ services:
       POSTGRES_USER_READ_WRITE: postgres
 
       PGRST_DB_SCHEMAS: ${REST_DB_SCHEMAS}
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
 
       PG_META_CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
       OPENAI_API_KEY: ${OPENAI_API_KEY}
@@ -106,15 +110,19 @@ services:
           - kong
     ports:
       - ${KONG_PORT}:8000/tcp
+    # Keep Docker's DNS from forwarding lookups for service names that don't
+    # exist yet (e.g. a container that is being recreated) to the host's DNS
+    # servers. If the forwarded response includes DNS cookies, Envoy rejects
+    # Docker's own replies for about 2 minutes.
+    dns_opt:
+      - ndots:1
+    dns_search: .
     healthcheck:
       # Using a TCP port check because this image does not include curl or wget.
       test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/8000'"]
       timeout: 5s
       interval: 10s
       retries: 3
-    depends_on:
-      studio:
-        condition: service_healthy
     environment:
       ANON_KEY: ${ANON_KEY}
       SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
@@ -160,9 +168,19 @@ services:
 
       GOTRUE_DB_DRIVER: postgres
       GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${DB_AUTH_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
+      # Without an idle pool size, Auth opens a new database connection for every query
+      GOTRUE_DB_MAX_POOL_SIZE: 10
+      GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
 
       API_EXTERNAL_URL: http://localhost:${KONG_PORT}/auth/v1
       GOTRUE_SITE_URL: http://localhost:${SITE_PORT}
+      GOTRUE_URI_ALLOW_LIST: ${ADDITIONAL_REDIRECT_URLS}
+      GOTRUE_DISABLE_SIGNUP: ${DISABLE_SIGNUP}
+
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: ${ENABLE_EMAIL_SIGNUP}
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: ${ENABLE_ANONYMOUS_USERS}
+      GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP}
+      GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM}
 
       GOTRUE_JWT_ADMIN_ROLES: service_role
       GOTRUE_JWT_AUD: authenticated
@@ -174,7 +192,7 @@ services:
 
       # JSON array of signing JWKs (EC private + legacy symmetric)
       # For Podman, use: GOTRUE_JWT_KEYS: ${JWT_KEYS}
-      # GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
+      #GOTRUE_JWT_KEYS: ${JWT_KEYS:-[]}
 
       GOTRUE_JWT_ISSUER: http://localhost:${KONG_PORT}/auth/v1
 
@@ -214,6 +232,13 @@ services:
       GOTRUE_MAILER_TEMPLATES_IDENTITY_UNLINKED_NOTIFICATION: ${AUTH_LOCAL_MAILER_TEMPLATES_URL}/identityunlinked.html
       GOTRUE_MAILER_TEMPLATES_MFA_FACTOR_ENROLLED_NOTIFICATION: ${AUTH_LOCAL_MAILER_TEMPLATES_URL}/mfafactorenrolled.html
       GOTRUE_MAILER_TEMPLATES_MFA_FACTOR_UNENROLLED_NOTIFICATION: ${AUTH_LOCAL_MAILER_TEMPLATES_URL}/mfafactorunenrolled.html
+
+      # OAuth 2.1 server
+      # See: https://supabase.com/docs/guides/self-hosting/self-hosted-oauth-server
+      # GOTRUE_OAUTH_SERVER_ENABLED: ${OAUTH_SERVER_ENABLED:-false}
+      # GOTRUE_OAUTH_SERVER_AUTHORIZATION_PATH: ${OAUTH_SERVER_AUTHORIZATION_PATH}
+      # GOTRUE_OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION: ${OAUTH_SERVER_ALLOW_DYNAMIC_REGISTRATION:-false}
+
   rest:
     build: ./rest
     restart: unless-stopped
@@ -229,12 +254,13 @@ services:
       PGRST_DB_URI: postgres://authenticator:${DB_AUTHENTICATOR_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
       PGRST_DB_SCHEMAS: ${REST_DB_SCHEMAS}
       PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: ${PGRST_DB_MAX_ROWS:-1000}
+      PGRST_DB_EXTRA_SEARCH_PATH: ${PGRST_DB_EXTRA_SEARCH_PATH:-public}
 
       # PostgREST accepts a plain-text symmetric secret, a single JWK, or a JWKS
       # For Podman, use either PGRST_JWT_SECRET: ${JWT_SECRET} or PGRST_JWT_SECRET: ${JWT_JWKS}
       PGRST_JWT_SECRET: ${JWT_JWKS:-${JWT_SECRET}}
-      
-      PGRST_DB_USE_LEGACY_GUCS: false
+
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
 
   realtime:
@@ -266,15 +292,23 @@ services:
       DB_ENC_KEY: ${REALTIME_DB_ENC_KEY}
       SECRET_KEY_BASE: ${REALTIME_SECRET_KEY_BASE}
       METRICS_JWT_SECRET: ${JWT_SECRET}
+      # Erlang distribution cookie. Leave unset for single-node: the entrypoint
+      # generates a random one on start. Set it (same value on every node) only
+      # when running multiple Realtime nodes that must cluster together.
+      RELEASE_COOKIE: ${RELEASE_COOKIE:-}
 
       # Legacy symmetric HS256 key
       API_JWT_SECRET: ${JWT_SECRET}
 
       # JWKS for token verification (EC public + legacy symmetric).
       # For Podman, use: API_JWT_JWKS: ${JWT_JWKS}
-      # API_JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      #API_JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
 
-      DNS_NODES: "''"
+      # Bind the internal gen_rpc listener to loopback only. This single-node
+      # deployment has no cluster peers, so nothing else on the network needs to reach it.
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      # Disable cluster peer discovery: it only benefits multi-node Realtime.
+      CLUSTER_STRATEGIES: ""
       RLIMIT_NOFILE: 10000
       APP_NAME: realtime
       SELF_HOST_TENANT_NAME: ${DEFAULT_TENANT}
@@ -293,8 +327,6 @@ services:
     depends_on:
       db:
         condition: service_healthy
-      rest:
-        condition: service_started
       imgproxy:
         condition: service_started
       rustfs-createbucket:
@@ -307,6 +339,11 @@ services:
       SERVER_PORT: ${STORAGE_PORT}
       SERVER_ADMIN_PORT: ${STORAGE_ADMIN_PORT}
 
+      # The API gateway strips /storage/v1 and forwards it as X-Forwarded-Prefix.
+      # Both are needed to verify S3 SigV4 signatures and build TUS upload URLs.
+      STORAGE_PUBLIC_URL: http://localhost:${KONG_PORT}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+
       # Auth
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}
@@ -316,8 +353,8 @@ services:
       AUTH_JWT_ALGORITHM: HS256
 
       # JWKS for token verification (EC public + legacy symmetric).
-      # For Podman, use: API_JWT_JWKS: ${JWT_JWKS}
-      # JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
+      # For Podman, use: JWT_JWKS: ${JWT_JWKS}
+      #JWT_JWKS: ${JWT_JWKS:-{"keys":[]}}
 
       # Database
       DATABASE_URL: postgres://supabase_storage_admin:${DB_STORAGE_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
@@ -348,7 +385,7 @@ services:
       FILE_SIZE_LIMIT: 52428800
       UPLOAD_FILE_SIZE_LIMIT: 524288000
       UPLOAD_FILE_SIZE_LIMIT_STANDARD: 52428800
-      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 120
+      UPLOAD_SIGNED_URL_EXPIRATION_TIME: 7200
 
       # TUS Resumable Upload Protocol
       TUS_URL_PATH: /upload/resumable
@@ -368,9 +405,7 @@ services:
       S3_PROTOCOL_ACCESS_KEY_ID: ${S3_PROTOCOL_ACCESS_KEY_ID}
       S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET}
 
-      # PostgREST
-      POSTGREST_URL: http://${REST_HOST}:${REST_PORT}
-      
+
   imgproxy:
     build: ./imgproxy
     restart: unless-stopped
@@ -390,10 +425,15 @@ services:
       AWS_ACCESS_KEY_ID: ${S3_ID}
       AWS_SECRET_ACCESS_KEY: ${S3_SECRET}
 
-      IMGPROXY_USE_ETAG: true
+      IMGPROXY_USE_ETAG: "false"
       IMGPROXY_AUTO_WEBP: true
       IMGPROXY_JPEG_PROGRESSIVE: true
+      IMGPROXY_FORMAT_QUALITY: jpeg=80,avif=62,webp=80
       IMGPROXY_IGNORE_SSL_VERIFICATION: true
+      # Source limits. All frames of an animation count toward the resolution
+      IMGPROXY_MAX_SRC_RESOLUTION: 16.8
+      IMGPROXY_MAX_SRC_FILE_SIZE: 52428800
+      IMGPROXY_MAX_ANIMATION_FRAMES: 150
       
   rustfs:
     build: ./rustfs
@@ -435,6 +475,8 @@ services:
   meta:
     build: ./meta
     restart: unless-stopped
+    # Reap zombie processes left by timed-out healthchecks
+    init: true
     depends_on:
       db:
         condition: service_healthy
@@ -457,15 +499,15 @@ services:
 
   functions:
     build: ./functions
+    # Shared by all workers; each worker can use up to 256 MiB. Idle workers are
+    # reclaimed when memory runs low.
+    mem_limit: ${FUNCTIONS_MEMORY_LIMIT:-2g}
     restart: unless-stopped
-    depends_on:
-      api-gw:
-        condition: service_healthy
     volumes:
       - ./functions/functions:/home/deno/functions
       - deno-cache:/root/.cache/deno
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:${FUNCTIONS_PORT}/health"]
+      test: ["CMD-SHELL", "timeout 1 bash -c '</dev/tcp/127.0.0.1/${FUNCTIONS_PORT}'"]
       interval: 5s
       timeout: 5s
       retries: 3
@@ -475,9 +517,13 @@ services:
 
       SUPABASE_DB_URL: postgresql://postgres:${DB_SUPERUSER_PASSWORD}@${DB_HOST}:${DB_PORT}/${DB_NAME}
       SUPABASE_URL: http://${KONG_HOST}:${KONG_PORT}
+      SUPABASE_PUBLIC_URL: http://localhost:${KONG_PORT}
 
       # Legacy symmetric HS256 key
       JWT_SECRET: ${JWT_SECRET}
+      # JWKS for token verification (EC public + legacy symmetric).
+      # For Podman, use: SUPABASE_JWKS: ${JWT_JWKS}
+      #SUPABASE_JWKS: ${JWT_JWKS:-{"keys":[]}}
       SUPABASE_ANON_KEY: ${ANON_KEY}
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY}
 
@@ -526,6 +572,12 @@ services:
     restart: unless-stopped
     ports:
       - 6432:${PGBOUNCER_PORT}
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-h', 'localhost', '-p', '${PGBOUNCER_PORT}']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     depends_on:
       db:
         condition: service_healthy
@@ -537,12 +589,21 @@ services:
       DB_PASSWORD: ${DB_PGBOUNCER_PASSWORD}
       DB_HOST: ${DB_HOST}
       DB_PORT: ${DB_PORT}
+      DB_NAME: ${DB_NAME}
 
       AUTH_QUERY: SELECT * FROM pgbouncer.get_auth($1)
       AUTH_TYPE: scram-sha-256
       POOL_MODE: transaction
       MAX_CLIENT_CONN: 100
       DEFAULT_POOL_SIZE: 20
+      # Only the `pgbouncer` role may run get_auth / the admin console.
+      ADMIN_USERS: pgbouncer
+      STATS_USERS: pgbouncer
+      # PgBouncer 1.26 accepts search_path in startup parameters, and in
+      # transaction mode it can leak between clients on Postgres 17 and earlier
+      # (pgbouncer/pgbouncer#1635). Ignore it instead: such clients get the
+      # default search_path. Use SET LOCAL search_path or qualified names.
+      IGNORE_STARTUP_PARAMETERS: extra_float_digits,search_path
 
 volumes:
   # db-config:

@@ -316,3 +316,72 @@ re-derive the upstream research — it's all above and in
 `/tmp/supabase-docker-research` if that directory still exists (recreate per
 the command at the top if not). Check `git log` on this branch for what's
 already landed vs. what's still a tracked-but-pending Task.
+
+---
+
+# Upstream Sync: 0.8.3 → 0.8.6 (2026-12-06)
+
+Image versions arrive automatically via the update-images automation (PR #34,
+merged into `feat/railway-template-as-code`). That automation only bumps `FROM`
+lines; everything below had to be ported by hand from upstream's `docker/`
+(`git diff self-hosted/v0.8.3 self-hosted/v0.8.6 -- docker`).
+
+## Method
+
+Files that pgonrails keeps as upstream + a systematic transform are now
+regenerated from the upstream file instead of hand-patched, so they stay
+congruent:
+
+| pgonrails file | Upstream file | Transform |
+|---|---|---|
+| `envoy/lds.template.yaml` | `volumes/api/envoy/lds.template.yaml` | Realtime `host_rewrite_literal` → `${REALTIME_HOST}` |
+| `envoy/cds.template.yaml` | `volumes/api/envoy/cds.yaml` | `address`/`port_value` → `${X_HOST}`/`${X_PORT}` |
+| `envoy/envoy.yaml` | `volumes/api/envoy/envoy.yaml` | none (copied) |
+| `envoy/docker-entrypoint.sh` | `volumes/api/envoy/docker-entrypoint.sh` | adds the `REALTIME_HOST` substitution and cds templating |
+| `kong/kong.yml` | `volumes/api/kong.yml` | `http://svc:port` → `http://$X_HOST:$X_PORT` outside comments |
+| `vector/vector.yml` | `volumes/logs/vector.yml` | listen address, container names, substring routing, analytics URL |
+| `functions/functions/main/`, `deno.jsonc`, `hello/` | `volumes/functions/...` | none (copied) |
+| `realtime/docker-entrypoint.sh` | `volumes/realtime/docker-entrypoint.sh` | none (baked into the image) |
+| `caddy/Caddyfile` | `volumes/proxy/caddy/Caddyfile` | none |
+| `tests/test-self-hosted.sh`, new `test-functions-cors.sh`, `test-response-sandbox.sh` | `tests/` | container lookups via `docker compose`, pgonrails env names and paths |
+
+Keep these files byte-identical to upstream apart from the transform, whitespace
+included, so `diff upstream ours` shows only pgonrails' intentional changes.
+`upstream/drift.mjs` encodes these transforms and checks them (see `upstream/README.md`).
+
+Other tests, utils and the override files were 3-way merged
+(`git merge-file ours upstream-0.8.3 upstream-0.8.6`).
+
+## Ported
+
+- API gateway: CSP sandbox on Storage/REST/Functions responses, CORS off on
+  Studio routes, OAuth 2.1 endpoints open, functions CORS left to the function,
+  5-minute idle timeout instead of 30s, `ignore_health_on_host_removal`
+  (no 503s after an upstream is recreated), Docker DNS options for api-gw.
+- Auth: DB pool sizes (no connection per query), signup/email/phone/anonymous
+  toggles, `GOTRUE_URI_ALLOW_LIST`, OAuth 2.1 server config (commented).
+- PostgREST: `PGRST_DB_MAX_ROWS`, `PGRST_DB_EXTRA_SEARCH_PATH` (also in Studio's
+  Data API settings), removed `PGRST_DB_USE_LEGACY_GUCS`.
+- Realtime: generated Erlang cookie (`RELEASE_COOKIE`), gen_rpc on loopback,
+  cluster discovery off, `DNS_NODES` removed.
+- Storage: signed upload URLs valid 2 hours, no PostgREST dependency,
+  `POSTGREST_URL` removed. (S3 SigV4 fix: `STORAGE_PUBLIC_URL`,
+  `REQUEST_ALLOW_X_FORWARDED_PATH`.)
+- imgproxy 4: no ETag, CLI quality settings, 50 MB source limit, 150 animation frames.
+- Edge Functions: upstream main worker (structured errors, retries, memory
+  pressure, events worker, logging), `deno.jsonc` import map, `--event-worker`,
+  2 GiB `mem_limit`, `SUPABASE_PUBLIC_URL`, new `hello` sample (`@supabase/server`).
+- PgBouncer 1.26: `IGNORE_STARTUP_PARAMETERS=extra_float_digits,search_path` (security).
+- Studio/Meta: `init: true`. Logs override: Logflare shutdown timeout,
+  `VECTOR_DANGEROUSLY_ALLOW_ENV_VAR_INTERPOLATION` (Vector 0.62).
+- Caddy: dashboard credentials written to a file, so `caddy reload` keeps basic auth.
+- Fixed: `utils/add-new-auth-keys.sh` couldn't uncomment the JWKS lines in
+  `docker-compose.yml` (our comments had a space after `#`).
+- Railway template mirrors all of the above. Asymmetric keys are wired as
+  optional references owned by `Postgres` (`JWT_KEYS` = `[]`,
+  `JWT_JWKS` = `{"keys":[]}`; empty strings crash Auth and Realtime).
+
+## Verified (local compose, keys generated with add-new-auth-keys.sh)
+
+test-self-hosted 48/48, test-auth-keys 62/62, test-s3 18/18,
+test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs 15/15.

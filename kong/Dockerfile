@@ -1,4 +1,4 @@
-FROM kong/kong:3.9.3
+FROM kong/kong:3.9.5
 COPY ./kong.yml /home/kong/temp.yml
 COPY ./kong-entrypoint.sh /home/kong/kong-entrypoint.sh
 # COPY ./server.crt /home/kong/server.crt

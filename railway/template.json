@@ -1,0 +1,1834 @@
+{
+  "buckets": {},
+  "services": {
+    "2dddd446-8325-4f7b-a72a-6eeca2112a11": {
+      "icon": null,
+      "name": "Envoy",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/envoy"
+      },
+      "networking": {
+        "serviceDomains": {
+          "<hasDomain>:8000": {
+            "port": 8000
+          }
+        }
+      },
+      "variables": {
+        "ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Anon JWT, validated at the gateway."
+        },
+        "ANON_KEY_ASYMMETRIC": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.ANON_KEY_ASYMMETRIC}}",
+          "description": "ES256 anon JWT, owned by Postgres."
+        },
+        "AUTH_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Auth.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Auth host for routing."
+        },
+        "AUTH_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Auth.PORT}}",
+          "description": "Auth port for routing."
+        },
+        "DASHBOARD_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Password to access Supabase Studio (basic auth at the gateway)."
+        },
+        "DASHBOARD_USERNAME": {
+          "isOptional": false,
+          "defaultValue": "pgonrails",
+          "description": "Username to access Supabase Studio (basic auth at the gateway)."
+        },
+        "FUNCTIONS_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Edge Functions.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Functions host for routing."
+        },
+        "FUNCTIONS_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Edge Functions.PORT}}",
+          "description": "Functions port for routing."
+        },
+        "META_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres Meta.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "PG Meta host for routing."
+        },
+        "META_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres Meta.PORT}}",
+          "description": "PG Meta port for routing."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "8000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "REALTIME_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Realtime.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Realtime host for routing."
+        },
+        "REALTIME_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Realtime.PORT}}",
+          "description": "Realtime port for routing."
+        },
+        "REST_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "REST host for routing."
+        },
+        "REST_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PORT}}",
+          "description": "REST port for routing."
+        },
+        "SERVICE_ROLE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SERVICE_KEY}}",
+          "description": "Service-role JWT, validated at the gateway."
+        },
+        "SERVICE_ROLE_KEY_ASYMMETRIC": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SERVICE_ROLE_KEY_ASYMMETRIC}}",
+          "description": "ES256 service-role JWT, owned by Postgres."
+        },
+        "STORAGE_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Storage host for routing."
+        },
+        "STORAGE_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.PORT}}",
+          "description": "Storage port for routing."
+        },
+        "STUDIO_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Studio.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Studio host for routing."
+        },
+        "STUDIO_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Studio.PORT}}",
+          "description": "Studio port for routing."
+        },
+        "SUPABASE_PRIVATE_URL": {
+          "isOptional": false,
+          "defaultValue": "http://${{RAILWAY_PRIVATE_DOMAIN}}:${{PORT}}",
+          "description": "Private-network URL of the API gateway, referenced by services that call Supabase internally."
+        },
+        "SUPABASE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "https://${{RAILWAY_PUBLIC_DOMAIN}}",
+          "description": "Public URL of the API gateway, referenced by every service that needs it."
+        },
+        "SUPABASE_PUBLISHABLE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_PUBLISHABLE_KEY}}",
+          "description": "Opaque publishable key, owned by Postgres."
+        },
+        "SUPABASE_SECRET_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SECRET_KEY}}",
+          "description": "Opaque secret key, owned by Postgres."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/envoy/**"
+        ]
+      }
+    },
+    "39aaf7c3-85a7-4199-a8df-5ccc513f06d6": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Supabase Realtime",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "bash -c 'until (exec 3<>\"/dev/tcp/$WAIT_HOST/$WAIT_PORT\") 2>/dev/null; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/realtime"
+      },
+      "variables": {
+        "API_JWT_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
+        "API_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "APP_NAME": {
+          "isOptional": false,
+          "defaultValue": "realtime",
+          "description": "Realtime server name."
+        },
+        "CLUSTER_STRATEGIES": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Cluster peer discovery, disabled (empty) for a single node."
+        },
+        "DB_AFTER_CONNECT_QUERY": {
+          "isOptional": false,
+          "defaultValue": "SET search_path TO _realtime",
+          "description": "DB query to run on connect."
+        },
+        "DB_ENC_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{secret(16)}}",
+          "description": "Key used to encrypt sensitive fields in _realtime.tenants and _realtime.extensions tables."
+        },
+        "DB_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Private network host for Postgres."
+        },
+        "DB_NAME": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_NAME}}",
+          "description": "Database name within the Postgres server."
+        },
+        "DB_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_SUPERUSER_PASSWORD}}",
+          "description": "Postgres password for DB user."
+        },
+        "DB_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port that Postgres can be accessed at."
+        },
+        "DB_USER": {
+          "isOptional": false,
+          "defaultValue": "supabase_admin",
+          "description": "Postgres role to access the DB as."
+        },
+        "DISABLE_HEALTHCHECK_LOGGING": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Silence healthcheck request logs."
+        },
+        "ERL_AFLAGS": {
+          "isOptional": false,
+          "defaultValue": "-proto_dist inet6_tcp",
+          "description": "Set to either \"-proto_dist inet_tcp\" or \"-proto_dist inet6_tcp\" depending on whether or not your network uses IPv4 or IPv6, respectively."
+        },
+        "GEN_RPC_SOCKET_IP": {
+          "isOptional": false,
+          "defaultValue": "127.0.0.1",
+          "description": "Binds the internal gen_rpc listener to loopback: a single node has no cluster peers."
+        },
+        "METRICS_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "JWT secret used to authenticate requests to the metrics endpoint."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "4000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "RELEASE_COOKIE": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Erlang cookie. Leave empty for a single node: the entrypoint generates one on start. Set the same value on every node only when clustering."
+        },
+        "RLIMIT_NOFILE": {
+          "isOptional": false,
+          "defaultValue": "10000",
+          "description": "Maximum number of concurrent open network connections or open files."
+        },
+        "RUN_JANITOR": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Do you want to janitor tasks to run"
+        },
+        "SECRET_KEY_BASE": {
+          "isOptional": false,
+          "defaultValue": "${{secret(64)}}",
+          "description": "Secret used by the server to sign cookies."
+        },
+        "SEED_SELF_HOST": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Create a tenant for self-hosting on startup."
+        },
+        "SELF_HOST_TENANT_NAME": {
+          "isOptional": false,
+          "defaultValue": "supabase-realtime",
+          "description": "Realtime tenant name for self-hosting. MUST MATCH THE SUBDOMAIN OF THIS SERVICE AS IT APPEARS IN THE RAILWAY PRIVATE NETWORK. This service was named \"Supabase Realtime\" in the project so that it will automatically deploy with the url of \"supabase-realtime.railway.internal\" in the private network."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/realtime/**"
+        ]
+      }
+    },
+    "3ce8b95c-acc7-43d1-9e1c-799ec292eace": {
+      "icon": "https://devicons.railway.app/postgres",
+      "name": "PgBouncer",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/pgbouncer"
+      },
+      "networking": {
+        "tcpProxies": {
+          "5432": {}
+        }
+      },
+      "variables": {
+        "ADMIN_USERS": {
+          "isOptional": false,
+          "defaultValue": "pgbouncer",
+          "description": "Only the pgbouncer role may use the admin console."
+        },
+        "AUTH_QUERY": {
+          "isOptional": false,
+          "defaultValue": "SELECT * FROM pgbouncer.get_auth($1)",
+          "description": "The query that PgBouncer uses to authenticate connecting clients within Postgres. The pgbouncer.get_auth() function is created within the Postgres DB automatically."
+        },
+        "AUTH_TYPE": {
+          "isOptional": false,
+          "defaultValue": "scram-sha-256",
+          "description": "The Postgres password encryption type that PgBouncer should use to authenticate connecting clients. This must be \"scram-sha-256\" because that's how Supabase Postgres encrypts passwords."
+        },
+        "DB_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Private network host for Postgres."
+        },
+        "DB_NAME": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_NAME}}",
+          "description": "Database PgBouncer pools, owned by Postgres."
+        },
+        "DB_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_PGBOUNCER_PASSWORD}}",
+          "description": "Postgres password for DB user."
+        },
+        "DB_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port that Postgres listens at."
+        },
+        "DB_USER": {
+          "isOptional": false,
+          "defaultValue": "pgbouncer",
+          "description": "The Postgres role that PgBouncer connects to Postgres as before executing client transactions."
+        },
+        "DEFAULT_POOL_SIZE": {
+          "isOptional": false,
+          "defaultValue": "20",
+          "description": "The number of server connections that PgBouncer maintains per database in its pool."
+        },
+        "IGNORE_STARTUP_PARAMETERS": {
+          "isOptional": false,
+          "defaultValue": "extra_float_digits,search_path",
+          "description": "In transaction mode PgBouncer 1.26 can leak search_path between clients (pgbouncer#1635); ignore it instead."
+        },
+        "LISTEN_ADDR": {
+          "isOptional": false,
+          "defaultValue": "*",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "LISTEN_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port that PgBouncer listens at."
+        },
+        "MAX_CLIENT_CONN": {
+          "isOptional": false,
+          "defaultValue": "100",
+          "description": "The maximum number of client connections that PgBouncer will accept simultaneously."
+        },
+        "PGBOUNCER_PUBLIC_CONNECTION_STRING": {
+          "isOptional": false,
+          "defaultValue": "postgres://postgres:${{Postgres.DB_SUPERUSER_PASSWORD}}@${{RAILWAY_TCP_PROXY_DOMAIN}}:${{RAILWAY_TCP_PROXY_PORT}}/${{Postgres.DB_NAME}}",
+          "description": "Public connection string to access the connection pooler."
+        },
+        "POOL_MODE": {
+          "isOptional": false,
+          "defaultValue": "transaction",
+          "description": "Postgres connection pool mode. Options are \"session\", \"transaction\" and \"statement\""
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "5432",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "STATS_USERS": {
+          "isOptional": false,
+          "defaultValue": "pgbouncer",
+          "description": "Only the pgbouncer role may read pool stats."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/pgbouncer/**"
+        ]
+      }
+    },
+    "42fc6d5d-32df-4037-85ef-f6a516206f13": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Supabase Auth",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "sh -c 'until nc -z \"$WAIT_HOST\" \"$WAIT_PORT\"; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/auth"
+      },
+      "variables": {
+        "API_EXTERNAL_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}/auth/v1",
+          "description": "Public url of the Auth API (via Envoy), used for redirects."
+        },
+        "AUTH_LOCAL_MAILER_TEMPLATES_URL": {
+          "isOptional": false,
+          "defaultValue": "http://localhost:8080",
+          "description": "Local path within the Auth docker container to fetch email templates."
+        },
+        "GOTRUE_API_HOST": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "GOTRUE_API_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port that Auth listens at."
+        },
+        "GOTRUE_DB_DATABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "postgres://supabase_auth_admin:${{Postgres.DB_AUTH_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
+          "description": "Postgres connection string."
+        },
+        "GOTRUE_DB_DRIVER": {
+          "isOptional": false,
+          "defaultValue": "postgres",
+          "description": "Must be \"postgres\"."
+        },
+        "GOTRUE_DB_MAX_IDLE_POOL_SIZE": {
+          "isOptional": false,
+          "defaultValue": "10",
+          "description": "Idle database connections kept open for reuse."
+        },
+        "GOTRUE_DB_MAX_POOL_SIZE": {
+          "isOptional": false,
+          "defaultValue": "10",
+          "description": "Maximum database connections. With GOTRUE_DB_MAX_IDLE_POOL_SIZE, keeps Auth from opening a new connection for every query."
+        },
+        "GOTRUE_DISABLE_SIGNUP": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Set to \"true\" to disable new user sign-ups."
+        },
+        "GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Allow anonymous sign-ins."
+        },
+        "GOTRUE_EXTERNAL_EMAIL_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Allow email sign-up and sign-in."
+        },
+        "GOTRUE_EXTERNAL_PHONE_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Allow phone sign-up and sign-in (requires an SMS provider)."
+        },
+        "GOTRUE_JWT_ADMIN_ROLES": {
+          "isOptional": false,
+          "defaultValue": "service_role",
+          "description": "Admin role to include in service_role JWTs."
+        },
+        "GOTRUE_JWT_AUD": {
+          "isOptional": false,
+          "defaultValue": "authenticated",
+          "description": "the \"aud\" key on every JWT payload."
+        },
+        "GOTRUE_JWT_DEFAULT_GROUP_NAME": {
+          "isOptional": false,
+          "defaultValue": "authenticated",
+          "description": "The default role that is given to users in their access token after authentication. Used by Postgres for row-level-security (RLS)."
+        },
+        "GOTRUE_JWT_EXP": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_EXPIRY}}",
+          "description": "Time before refreshing sessions. Default one hour."
+        },
+        "GOTRUE_JWT_ISSUER": {
+          "isOptional": false,
+          "defaultValue": "${{API_EXTERNAL_URL}}",
+          "description": "Issuer claim on JWTs minted by Auth."
+        },
+        "GOTRUE_JWT_KEYS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_KEYS}}",
+          "description": "Signing keys, owned by Postgres."
+        },
+        "GOTRUE_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "GOTRUE_MAILER_AUTOCONFIRM": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Set to \"true\" to disable emails, which can be useful in development. Set to \"false\" to require email confirmations. NOTE - SMTP traffic on Railway is only allowed for the Pro Plan and above."
+        },
+        "GOTRUE_MAILER_EXTERNAL_HOSTS": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.RAILWAY_PRIVATE_DOMAIN}},${{Envoy.RAILWAY_PUBLIC_DOMAIN}},${{Site.RAILWAY_PRIVATE_DOMAIN}},${{Site.RAILWAY_PUBLIC_DOMAIN}}",
+          "description": "Auth should expect requests from these hosts."
+        },
+        "GOTRUE_MAILER_SUBJECTS_REAUTHENTICATION": {
+          "isOptional": false,
+          "defaultValue": "Your One-Time Passcode",
+          "description": "The default subject for the OTP email is cringe and needs to be overridden."
+        },
+        "GOTRUE_MAILER_TEMPLATES_CONFIRMATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/confirmation.html",
+          "description": "Confirm signup email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/emailchange.html",
+          "description": "Email change email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/emailchanged.html",
+          "description": "Email changed notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_IDENTITY_LINKED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/identitylinked.html",
+          "description": "Identity linked notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_IDENTITY_UNLINKED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/identityunlinked.html",
+          "description": "Identity unlinked notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_INVITE": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/invite.html",
+          "description": "Invite email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_MAGIC_LINK": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/magiclink.html",
+          "description": "Magic link signin email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_MFA_FACTOR_ENROLLED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/mfafactorenrolled.html",
+          "description": "MFA factor enrolled notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_MFA_FACTOR_UNENROLLED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/mfafactorunenrolled.html",
+          "description": "MFA factor unenrolled notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_PASSWORD_CHANGED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/passwordchanged.html",
+          "description": "Password changed notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_PHONE_CHANGED_NOTIFICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/phonechanged.html",
+          "description": "Phone changed notification email template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_REAUTHENTICATION": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/reauthentication.html",
+          "description": "Password change OTP template."
+        },
+        "GOTRUE_MAILER_TEMPLATES_RECOVERY": {
+          "isOptional": false,
+          "defaultValue": "${{AUTH_LOCAL_MAILER_TEMPLATES_URL}}/recovery.html",
+          "description": "Forgot password email template."
+        },
+        "GOTRUE_MAILER_URLPATHS_CONFIRMATION": {
+          "isOptional": false,
+          "defaultValue": "/auth/v1/verify",
+          "description": "Where to redirect users from emails. Relative path within the Envoy API gateway."
+        },
+        "GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE": {
+          "isOptional": false,
+          "defaultValue": "/auth/v1/verify",
+          "description": "Where to redirect users from emails. Relative path within the Envoy API gateway."
+        },
+        "GOTRUE_MAILER_URLPATHS_INVITE": {
+          "isOptional": false,
+          "defaultValue": "/auth/v1/verify",
+          "description": "Where to redirect users from emails. Relative path within the Envoy API gateway."
+        },
+        "GOTRUE_MAILER_URLPATHS_RECOVERY": {
+          "isOptional": false,
+          "defaultValue": "/auth/v1/verify",
+          "description": "Where to redirect users from emails. Relative path within the Envoy API gateway."
+        },
+        "GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "When set to \"true\", when a user hasn't manually signed in for 24 hours, in order to change their password, they must provide a OTP from their email or phone."
+        },
+        "GOTRUE_SITE_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Site.SITE_URL}}",
+          "description": "Public url for site for Auth redirects."
+        },
+        "GOTRUE_SMS_AUTOCONFIRM": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Confirm phone sign-ups without an SMS OTP."
+        },
+        "GOTRUE_SMTP_ADMIN_EMAIL": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Email address to receive troubleshooting emails."
+        },
+        "GOTRUE_SMTP_HOST": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "SMTP server for transactional emails, e.g. smtp.gmail.com. Leave empty to disable email."
+        },
+        "GOTRUE_SMTP_PASS": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "SMTP password for authentication with the server."
+        },
+        "GOTRUE_SMTP_PORT": {
+          "isOptional": true,
+          "defaultValue": "587",
+          "description": "The port your SMTP provider listens at."
+        },
+        "GOTRUE_SMTP_SENDER_NAME": {
+          "isOptional": true,
+          "defaultValue": "PG On Rails",
+          "description": "Sender name on transactional emails."
+        },
+        "GOTRUE_SMTP_USER": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "SMTP user for authentication with the server."
+        },
+        "GOTRUE_URI_ALLOW_LIST": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Extra redirect URLs allowed after sign-in, comma-separated."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "9999",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/auth/**"
+        ]
+      }
+    },
+    "45ac3d2b-dc8f-4477-8d7f-bc5c1801ea75": {
+      "icon": "https://docs.imgproxy.net/img/icon.svg",
+      "name": "imgproxy",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/imgproxy"
+      },
+      "variables": {
+        "AWS_ACCESS_KEY_ID": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_ID}}",
+          "description": "S3 id."
+        },
+        "AWS_SECRET_ACCESS_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_SECRET}}",
+          "description": "S3 secret."
+        },
+        "IMGPROXY_AUTO_WEBP": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Enable WebP support detection. When the file extension is omitted in the imgproxy URL and browser supports WebP, imgproxy will use it as the resulting format."
+        },
+        "IMGPROXY_BIND": {
+          "isOptional": false,
+          "defaultValue": "[::]:${{PORT}}",
+          "description": "Defines the network interface and port that the server bind to when it starts."
+        },
+        "IMGPROXY_FORMAT_QUALITY": {
+          "isOptional": false,
+          "defaultValue": "jpeg=80,avif=62,webp=80",
+          "description": "Output quality per format, matching the Supabase CLI."
+        },
+        "IMGPROXY_IGNORE_SSL_VERIFICATION": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Disable SSL verification, so imgproxy can be used in an environment with self-signed SSL certificates."
+        },
+        "IMGPROXY_JPEG_PROGRESSIVE": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Enables progressive JPEG compression."
+        },
+        "IMGPROXY_MAX_ANIMATION_FRAMES": {
+          "isOptional": false,
+          "defaultValue": "150",
+          "description": "Maximum frames kept from an animation."
+        },
+        "IMGPROXY_MAX_SRC_FILE_SIZE": {
+          "isOptional": false,
+          "defaultValue": "52428800",
+          "description": "Maximum source file size in bytes."
+        },
+        "IMGPROXY_MAX_SRC_RESOLUTION": {
+          "isOptional": false,
+          "defaultValue": "16.8",
+          "description": "Maximum source resolution in megapixels; all frames of an animation count."
+        },
+        "IMGPROXY_S3_ENDPOINT": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_ENDPOINT}}",
+          "description": "URL for S3-compatible storage."
+        },
+        "IMGPROXY_USE_ETAG": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Enable or disable the use of ETag HTTP headers when serving images through the proxy."
+        },
+        "IMGPROXY_USE_S3": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Use S3-compatible storage to read images before transforming them."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "5001",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/imgproxy/**"
+        ]
+      }
+    },
+    "491bd596-ffb4-4fba-8b0d-1201391ffb5f": {
+      "icon": null,
+      "name": "RustFS Bucket Init",
+      "deploy": {
+        "startCommand": "/bin/sh -ec \"rc alias set supa-rustfs http://$RUSTFS_HOST:$RUSTFS_PORT $S3_ID $S3_SECRET && rc mb --ignore-existing supa-rustfs/$STORAGE_S3_BUCKET\"",
+        "healthcheckPath": null,
+        "restartPolicyType": "NEVER",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "image": "rustfs/rc"
+      },
+      "variables": {
+        "RUSTFS_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "RustFS private host."
+        },
+        "RUSTFS_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.PORT}}",
+          "description": "RustFS S3 port."
+        },
+        "S3_ID": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_ID}}",
+          "description": "S3 access key id."
+        },
+        "S3_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_SECRET}}",
+          "description": "S3 secret access key."
+        },
+        "STORAGE_S3_BUCKET": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.STORAGE_S3_BUCKET}}",
+          "description": "Bucket to create if missing."
+        }
+      }
+    },
+    "501aea07-f35c-4f5c-afee-f32c90371516": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Supabase Studio",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/studio"
+      },
+      "variables": {
+        "AUTH_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "DEFAULT_ORGANIZATION_NAME": {
+          "isOptional": false,
+          "defaultValue": "My Org",
+          "description": "Organization name which appears in the browser tab for Supabase Studio"
+        },
+        "DEFAULT_PROJECT_NAME": {
+          "isOptional": false,
+          "defaultValue": "PG On Rails",
+          "description": "Project name which appears in the browser tab for Supabase Studio."
+        },
+        "EDGE_FUNCTIONS_MANAGEMENT_FOLDER": {
+          "isOptional": false,
+          "defaultValue": "/app/edge-functions",
+          "description": "Local filepath in the container for edge functions"
+        },
+        "ENABLED_FEATURES_LOGS_ALL": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Not using Logflare analytics on Railway"
+        },
+        "GIT_SOURCE_REF": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Build arg: commit, branch or tag to fetch edge functions from. Leave empty to use the commit Railway is building."
+        },
+        "GIT_SOURCE_REPO": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Build arg: git URL to fetch edge functions from. Leave empty to use the repo Railway builds from. For a private repo, use a URL with a read-only token."
+        },
+        "HOSTNAME": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "IS_DEPLOYMENT": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Build arg: bake a read-only copy of functions/functions into the image so the Edge Functions page works without the local bind mount. Fetched from GIT_SOURCE_REPO@GIT_SOURCE_REF, defaulting to the repo and commit Railway is building."
+        },
+        "OPENAI_API_KEY": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "API key to use the AI assistant in Supabase Studio, billed to your OpenAI account."
+        },
+        "PGRST_DB_EXTRA_SEARCH_PATH": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PGRST_DB_EXTRA_SEARCH_PATH}}",
+          "description": "Shown in the Data API settings, owned by PostgREST."
+        },
+        "PGRST_DB_MAX_ROWS": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PGRST_DB_MAX_ROWS}}",
+          "description": "Shown in the Data API settings, owned by PostgREST."
+        },
+        "PGRST_DB_SCHEMAS": {
+          "isOptional": false,
+          "defaultValue": "${{PostgREST.PGRST_DB_SCHEMAS}}",
+          "description": "Schemas exposed by the REST API, owned by PostgREST."
+        },
+        "PG_META_CRYPTO_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres Meta.CRYPTO_KEY}}",
+          "description": "Encryption key for securing connection strings between Studio and Postgres Meta."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "3000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "POSTGRES_DB": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_NAME}}",
+          "description": "DB name within Postgres."
+        },
+        "POSTGRES_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "DB private network host."
+        },
+        "POSTGRES_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_SUPERUSER_PASSWORD}}",
+          "description": "Postgres password for DB superuser."
+        },
+        "POSTGRES_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "DB port."
+        },
+        "POSTGRES_USER_READ_WRITE": {
+          "isOptional": false,
+          "defaultValue": "postgres",
+          "description": "Role Studio uses for read-write SQL."
+        },
+        "SNIPPETS_MANAGEMENT_FOLDER": {
+          "isOptional": false,
+          "defaultValue": "/app/snippets",
+          "description": "Local filepath in the container for SQL snippets"
+        },
+        "STUDIO_PG_META_URL": {
+          "isOptional": false,
+          "defaultValue": "http://${{Postgres Meta.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres Meta.PORT}}",
+          "description": "Private url for Postgres Meta."
+        },
+        "SUPABASE_ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Project anon key."
+        },
+        "SUPABASE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public url of the Envoy API gateway."
+        },
+        "SUPABASE_PUBLISHABLE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_PUBLISHABLE_KEY}}",
+          "description": "Opaque publishable key, owned by Postgres."
+        },
+        "SUPABASE_SECRET_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SECRET_KEY}}",
+          "description": "Opaque secret key, owned by Postgres."
+        },
+        "SUPABASE_SERVICE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SERVICE_KEY}}",
+          "description": "Project service role key."
+        },
+        "SUPABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
+          "description": "Private url of the Envoy API gateway."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/studio/**",
+          "/functions/functions/**"
+        ]
+      }
+    },
+    "647956e9-9c11-45f0-9b95-fbe224837dbd": {
+      "icon": "https://tanstack.com/favicon.ico",
+      "name": "Site",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "bash -c 'until (exec 3<>\"/dev/tcp/$WAIT_HOST/$WAIT_PORT\") 2>/dev/null; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/site"
+      },
+      "networking": {
+        "serviceDomains": {
+          "<hasDomain>:5173": {
+            "port": 5173
+          }
+        }
+      },
+      "variables": {
+        "DB_PRIVATE_CONNECTION_STRING": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_PRIVATE_CONNECTION_STRING}}",
+          "description": "Private network connection string to run DB migrations on startup."
+        },
+        "HOST": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Address the Nitro server binds to."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "5173",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "SITE_URL": {
+          "isOptional": false,
+          "defaultValue": "https://${{RAILWAY_PUBLIC_DOMAIN}}",
+          "description": "Public url for the site, usable server-side only for some AI skills that use this in development."
+        },
+        "SUPABASE_ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Anon JWT for server-side Supabase calls."
+        },
+        "SUPABASE_SERVICE_ROLE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SERVICE_KEY}}",
+          "description": "Project service role key FOR USE ON THE SERVER ONLY."
+        },
+        "SUPABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
+          "description": "Private url of the Envoy API gateway."
+        },
+        "VITE_SUPABASE_ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Anon JWT for browser-side Supabase calls (inlined at build time)."
+        },
+        "VITE_SUPABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public API gateway URL for browser-side Supabase calls (inlined at build time)."
+        },
+        "VITE_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Auth.GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_REAUTHENTICATION}}",
+          "description": "Mirrors the Auth setting so the UI knows whether to ask for an OTP."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Supabase Storage.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/site/**"
+        ]
+      }
+    },
+    "a184adec-71a3-4d36-9875-b6e8a78f81cc": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Postgres Meta",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/meta"
+      },
+      "variables": {
+        "CRYPTO_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Encryption key for securing connection strings between Studio and Postgres Meta."
+        },
+        "PG_META_DB_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "DB networking host."
+        },
+        "PG_META_DB_NAME": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_NAME}}",
+          "description": "Database name within Postgres."
+        },
+        "PG_META_DB_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_SUPERUSER_PASSWORD}}",
+          "description": "The Postgres password for DB user."
+        },
+        "PG_META_DB_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "DB port."
+        },
+        "PG_META_DB_USER": {
+          "isOptional": false,
+          "defaultValue": "supabase_admin",
+          "description": "The Postgres role that PG Meta will make queries as."
+        },
+        "PG_META_HOST": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "PG_META_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port that PG Meta listens on."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "8080",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/meta/**"
+        ]
+      }
+    },
+    "a9296041-d43c-4550-9dfd-a2069abdb833": {
+      "icon": "https://devicons.railway.app/postgres",
+      "name": "Postgres",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/db"
+      },
+      "networking": {
+        "tcpProxies": {
+          "5432": {}
+        }
+      },
+      "volumeMounts": {
+        "a9296041-d43c-4550-9dfd-a2069abdb833": {
+          "mountPath": "/var/lib/postgresql/data"
+        }
+      },
+      "variables": {
+        "ANON_KEY_ASYMMETRIC": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in ES256 anon JWT that Envoy swaps in for the publishable key. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "DB_AUTHENTICATOR_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the authenticator role."
+        },
+        "DB_AUTH_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the auth_admin role."
+        },
+        "DB_NAME": {
+          "isOptional": false,
+          "defaultValue": "postgres",
+          "description": "Database name within the Postgres server."
+        },
+        "DB_PGBOUNCER_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the pgbouncer role."
+        },
+        "DB_PRIVATE_CONNECTION_STRING": {
+          "isOptional": false,
+          "defaultValue": "postgres://postgres:${{DB_SUPERUSER_PASSWORD}}@${{RAILWAY_PRIVATE_DOMAIN}}:${{PORT}}/${{DB_NAME}}?sslmode=disable",
+          "description": "Private network connection string to access the DB."
+        },
+        "DB_PUBLIC_CONNECTION_STRING": {
+          "isOptional": false,
+          "defaultValue": "postgres://postgres:${{DB_SUPERUSER_PASSWORD}}@${{RAILWAY_TCP_PROXY_DOMAIN}}:${{RAILWAY_TCP_PROXY_PORT}}/${{DB_NAME}}?sslmode=disable",
+          "description": "Public connection string to access the DB."
+        },
+        "DB_STORAGE_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the storage_admin role."
+        },
+        "DB_SUPERUSER_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the postgres and supabase_admin roles."
+        },
+        "DB_WEBHOOKS_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "Postgres password for the functions_admin role (this name might be confusing, the functions_admin role is for webhooks, not edge functions)."
+        },
+        "JWT_EXP": {
+          "isOptional": false,
+          "defaultValue": "${{JWT_EXPIRY}}",
+          "description": "The Postgres JWT extension config uses \"JWT_EXP\"."
+        },
+        "JWT_EXPIRY": {
+          "isOptional": false,
+          "defaultValue": "3600",
+          "description": "Lifetime of access tokens, in seconds."
+        },
+        "JWT_JWKS": {
+          "isOptional": true,
+          "defaultValue": "{\"keys\":[]}",
+          "description": "Opt-in asymmetric signing: JWKS for token verification (EC public + legacy symmetric). The empty set keeps HS256-only verification. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "JWT_KEYS": {
+          "isOptional": true,
+          "defaultValue": "[]",
+          "description": "Opt-in asymmetric signing: JSON array of signing JWKs (EC private + legacy symmetric). \"[]\" keeps HS256-only signing. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "",
+          "description": "HS256 secret (min 32 chars) used to sign and verify every Supabase JWT. Generate with `npx create-pgonrails` (does this for you), or the Supabase key generator: https://supabase.com/docs/guides/self-hosting/docker#generate-and-configure-api-keys"
+        },
+        "LISTEN_ADDRESSES": {
+          "isOptional": false,
+          "defaultValue": "*",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "PGDATA": {
+          "isOptional": false,
+          "defaultValue": "/var/lib/postgresql/data/pgdata",
+          "description": "Local filepath to persist data."
+        },
+        "PGDATABASE": {
+          "isOptional": false,
+          "defaultValue": "${{DB_NAME}}",
+          "description": "Database name within the Postgres server."
+        },
+        "PGPASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{DB_SUPERUSER_PASSWORD}}",
+          "description": "Main DB password."
+        },
+        "PGPORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "Port that Postgres listens at."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "5432",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "POSTGRES_DB": {
+          "isOptional": false,
+          "defaultValue": "${{DB_NAME}}",
+          "description": "Database name within the Postgres server."
+        },
+        "POSTGRES_HOST": {
+          "isOptional": false,
+          "defaultValue": "/var/run/postgresql",
+          "description": "Local socket address to run at when performing internal migrations on start."
+        },
+        "POSTGRES_PASSWORD": {
+          "isOptional": false,
+          "defaultValue": "${{DB_SUPERUSER_PASSWORD}}",
+          "description": "Main DB password."
+        },
+        "POSTGRES_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "Port that Postgres listens at."
+        },
+        "SERVICE_ROLE_KEY_ASYMMETRIC": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in ES256 service-role JWT that Envoy swaps in for the secret key. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "SUPABASE_ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "",
+          "description": "Anon JWT signed with JWT_SECRET. Generate with `npx create-pgonrails` (does this for you), or the Supabase key generator: https://supabase.com/docs/guides/self-hosting/docker#generate-and-configure-api-keys"
+        },
+        "SUPABASE_PUBLISHABLE_KEY": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in opaque publishable API key (sb_publishable_...). Requires the asymmetric keys as well. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "SUPABASE_SECRET_KEY": {
+          "isOptional": true,
+          "defaultValue": "",
+          "description": "Opt-in opaque secret API key (sb_secret_...). Requires the asymmetric keys as well. Generate with utils/add-new-auth-keys.sh. See https://supabase.com/docs/guides/self-hosting/self-hosted-auth-keys"
+        },
+        "SUPABASE_SERVICE_KEY": {
+          "isOptional": false,
+          "defaultValue": "",
+          "description": "Service-role JWT signed with JWT_SECRET. Generate with `npx create-pgonrails` (does this for you), or the Supabase key generator: https://supabase.com/docs/guides/self-hosting/docker#generate-and-configure-api-keys"
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/db/**"
+        ]
+      }
+    },
+    "b6ef0196-232f-43fb-94ae-d1be2deb911b": {
+      "icon": "https://docs.postgrest.org/en/v13/_static/favicon.ico",
+      "name": "PostgREST",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/rest"
+      },
+      "variables": {
+        "PGRST_APP_SETTINGS_JWT_EXP": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_EXPIRY}}",
+          "description": "Time before refreshing sessions. Defaults to an hour."
+        },
+        "PGRST_APP_SETTINGS_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "PGRST_DB_ANON_ROLE": {
+          "isOptional": false,
+          "defaultValue": "anon",
+          "description": "Anon role used in JWTs."
+        },
+        "PGRST_DB_EXTRA_SEARCH_PATH": {
+          "isOptional": false,
+          "defaultValue": "public",
+          "description": "Extra schemas added to the search path of every request."
+        },
+        "PGRST_DB_MAX_ROWS": {
+          "isOptional": false,
+          "defaultValue": "1000",
+          "description": "Maximum rows returned by a single request."
+        },
+        "PGRST_DB_SCHEMAS": {
+          "isOptional": false,
+          "defaultValue": "public,graphql_public",
+          "description": "Schemas within Postgres that PostgREST is permitted to expose via RESTful API."
+        },
+        "PGRST_DB_URI": {
+          "isOptional": false,
+          "defaultValue": "postgres://authenticator:${{Postgres.DB_AUTHENTICATOR_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
+          "description": "Private connection string for Postgres."
+        },
+        "PGRST_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "PostgREST accepts a symmetric secret or a JWKS. When enabling asymmetric keys, change this to ${{Postgres.JWT_JWKS}} (it includes the legacy symmetric key)."
+        },
+        "PGRST_SERVER_HOST": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "PGRST_SERVER_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port that PostgREST listens at."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "3000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/rest/**"
+        ]
+      }
+    },
+    "ccfaf4d4-cc5d-46e1-88ca-9cc37097b3f7": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Supabase Storage",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10,
+        "preDeployCommand": [
+          "sh -c 'until nc -z \"$WAIT_HOST\" \"$WAIT_PORT\"; do echo \"waiting for $WAIT_HOST:$WAIT_PORT\"; sleep 3; done'"
+        ],
+        "preDeployTimeoutSeconds": 1200
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/storage"
+      },
+      "variables": {
+        "ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Project anon key."
+        },
+        "AUTH_JWT_ALGORITHM": {
+          "isOptional": false,
+          "defaultValue": "HS256",
+          "description": "The algorithm used to sign JWTs."
+        },
+        "AUTH_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "AWS_ACCESS_KEY_ID": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_ID}}",
+          "description": "S3 id."
+        },
+        "AWS_SECRET_ACCESS_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_SECRET}}",
+          "description": "S3 secret."
+        },
+        "DATABASE_CONNECTION_TIMEOUT": {
+          "isOptional": false,
+          "defaultValue": "3000",
+          "description": "Timeout seconds for Postgres connections."
+        },
+        "DATABASE_POOL_URL": {
+          "isOptional": false,
+          "defaultValue": "postgres://supabase_storage_admin:${{Postgres.DB_STORAGE_PASSWORD}}@${{PgBouncer.RAILWAY_PRIVATE_DOMAIN}}:${{PgBouncer.PORT}}/${{Postgres.DB_NAME}}",
+          "description": "PgBouncer connection string."
+        },
+        "DATABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "postgres://supabase_storage_admin:${{Postgres.DB_STORAGE_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
+          "description": "Postgres connection string."
+        },
+        "DB_ALLOW_MIGRATION_REFRESH": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Refresh migration hashes on mismatch"
+        },
+        "DB_ANON_ROLE": {
+          "isOptional": false,
+          "defaultValue": "anon",
+          "description": "DB anon role used in JWTs"
+        },
+        "DB_AUTHENTICATED_ROLE": {
+          "isOptional": false,
+          "defaultValue": "authenticated",
+          "description": "DB role for logged-in users, used in JWTs"
+        },
+        "DB_INSTALL_ROLES": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Whether to install storage DB roles."
+        },
+        "DB_SERVICE_ROLE": {
+          "isOptional": false,
+          "defaultValue": "service_role",
+          "description": "DB service role used in JWTs"
+        },
+        "DB_SUPER_USER": {
+          "isOptional": false,
+          "defaultValue": "postgres",
+          "description": "DB superuser role (also \"supabase_admin\")"
+        },
+        "FILE_SIZE_LIMIT": {
+          "isOptional": false,
+          "defaultValue": "52428800",
+          "description": "File size"
+        },
+        "IMAGE_TRANSFORMATION_ENABLED": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Enable use of imgproxy."
+        },
+        "IMAGE_TRANSFORMATION_LIMIT_MAX_SIZE": {
+          "isOptional": false,
+          "defaultValue": "2000",
+          "description": "imgproxy max dimensions"
+        },
+        "IMAGE_TRANSFORMATION_LIMIT_MIN_SIZE": {
+          "isOptional": false,
+          "defaultValue": "0",
+          "description": "imgproxy min dimensions"
+        },
+        "IMGPROXY_HTTP_MAX_SOCKETS": {
+          "isOptional": false,
+          "defaultValue": "500",
+          "description": "Max socket connections to imgproxy."
+        },
+        "IMGPROXY_REQUEST_TIMEOUT": {
+          "isOptional": false,
+          "defaultValue": "15",
+          "description": "imgproxy request timeout."
+        },
+        "IMGPROXY_URL": {
+          "isOptional": false,
+          "defaultValue": "http://${{imgproxy.RAILWAY_PRIVATE_DOMAIN}}:${{imgproxy.PORT}}",
+          "description": "Private url for imgproxy."
+        },
+        "JWT_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
+        "PGRST_JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "JWT secret used to verify tokens forwarded to PostgREST. When enabling asymmetric keys, change this to ${{Postgres.JWT_JWKS}} (it includes the legacy symmetric key)."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "5000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "REQUEST_ALLOW_X_FORWARDED_PATH": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Honor X-Forwarded-Prefix (/storage/v1, stripped by Envoy) when verifying S3 signatures and building TUS upload URLs."
+        },
+        "S3_PROTOCOL_ACCESS_KEY_ID": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "S3 id for storage's managing access to consumers"
+        },
+        "S3_PROTOCOL_ACCESS_KEY_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{secret(64)}}",
+          "description": "S3 secret for storage's managing access to consumers"
+        },
+        "SERVER_ADMIN_PORT": {
+          "isOptional": false,
+          "defaultValue": "5001",
+          "description": "The port to access Storage admin functions."
+        },
+        "SERVER_HOST": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "SERVER_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port Supabase Storage listens at."
+        },
+        "SERVICE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SERVICE_KEY}}",
+          "description": "Project service key."
+        },
+        "STORAGE_BACKEND": {
+          "isOptional": false,
+          "defaultValue": "s3",
+          "description": "Storage backend. Can also be \"file\" but must be \"s3\" on Railway."
+        },
+        "STORAGE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public API URL. Storage verifies S3 SigV4 signatures against this host instead of proxy headers (Envoy forwards its own port, 8000, which the client never signed)."
+        },
+        "STORAGE_S3_BUCKET": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.STORAGE_S3_BUCKET}}",
+          "description": "name of top-level bucket. objects are stored in a structure of <top-level-bucket>/<tenant>/<supabase-bucket>/<object>"
+        },
+        "STORAGE_S3_ENDPOINT": {
+          "isOptional": false,
+          "defaultValue": "${{RustFS.S3_ENDPOINT}}",
+          "description": "URL for S3-compatible storage."
+        },
+        "STORAGE_S3_FORCE_PATH_STYLE": {
+          "isOptional": false,
+          "defaultValue": "true",
+          "description": "Use the path style to reference storage objects."
+        },
+        "STORAGE_S3_MAX_SOCKETS": {
+          "isOptional": false,
+          "defaultValue": "200",
+          "description": "Max socket connections with S3-compatible storage."
+        },
+        "STORAGE_S3_REGION": {
+          "isOptional": false,
+          "defaultValue": "default-region",
+          "description": "S3 region doesn't matter for our self-hosted S3-compatible storage."
+        },
+        "TENANT_ID": {
+          "isOptional": false,
+          "defaultValue": "default-tenant",
+          "description": "Self-hosted storage tenant."
+        },
+        "TUS_PART_SIZE": {
+          "isOptional": false,
+          "defaultValue": "50",
+          "description": "Resumable uploads part size bytes."
+        },
+        "TUS_URL_EXPIRY_MS": {
+          "isOptional": false,
+          "defaultValue": "3600000",
+          "description": "Resumable uploads url expiry milliseconds."
+        },
+        "TUS_URL_PATH": {
+          "isOptional": false,
+          "defaultValue": "/upload/resumable",
+          "description": "Resumable uploads url path."
+        },
+        "UPLOAD_FILE_SIZE_LIMIT": {
+          "isOptional": false,
+          "defaultValue": "524288000",
+          "description": "File size"
+        },
+        "UPLOAD_FILE_SIZE_LIMIT_STANDARD": {
+          "isOptional": false,
+          "defaultValue": "52428800",
+          "description": "File size"
+        },
+        "UPLOAD_SIGNED_URL_EXPIRATION_TIME": {
+          "isOptional": false,
+          "defaultValue": "7200",
+          "description": "The time window in seconds a consumer has to download a storage object via signed url."
+        },
+        "WAIT_HOST": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.RAILWAY_PRIVATE_DOMAIN}}",
+          "description": "Host the pre-deploy command waits for before this service starts."
+        },
+        "WAIT_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.PORT}}",
+          "description": "Port the pre-deploy command waits for before this service starts."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/storage/**"
+        ]
+      }
+    },
+    "eeac71b6-b91c-4ba8-b13c-f5ba74ecee27": {
+      "icon": "https://supabase.com/favicon/favicon-196x196.png",
+      "name": "Edge Functions",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/functions"
+      },
+      "variables": {
+        "EDGE_RUNTIME_LISTEN": {
+          "isOptional": false,
+          "defaultValue": "::",
+          "description": "Defines the network interface that the server binds to when it starts."
+        },
+        "EDGE_RUNTIME_PORT": {
+          "isOptional": false,
+          "defaultValue": "${{PORT}}",
+          "description": "The port that Edge Functions will listen at."
+        },
+        "JWT_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_SECRET}}",
+          "description": "Project JWT secret."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "9000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "SUPABASE_ANON_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_ANON_KEY}}",
+          "description": "Project anon key."
+        },
+        "SUPABASE_DB_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.DB_PRIVATE_CONNECTION_STRING}}",
+          "description": "Private url for directly querying Postgres."
+        },
+        "SUPABASE_JWKS": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.JWT_JWKS}}",
+          "description": "JWKS for token verification, owned by Postgres."
+        },
+        "SUPABASE_PUBLIC_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PUBLIC_URL}}",
+          "description": "Public API URL, exposed to functions."
+        },
+        "SUPABASE_PUBLISHABLE_KEYS": {
+          "isOptional": false,
+          "defaultValue": "{\"default\":\"${{Postgres.SUPABASE_PUBLISHABLE_KEY}}\"}",
+          "description": "Opaque publishable keys exposed to functions, as JSON."
+        },
+        "SUPABASE_SECRET_KEYS": {
+          "isOptional": false,
+          "defaultValue": "{\"default\":\"${{Postgres.SUPABASE_SECRET_KEY}}\"}",
+          "description": "Opaque secret keys exposed to functions, as JSON."
+        },
+        "SUPABASE_SERVICE_ROLE_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{Postgres.SUPABASE_SERVICE_KEY}}",
+          "description": "Project service role key."
+        },
+        "SUPABASE_URL": {
+          "isOptional": false,
+          "defaultValue": "${{Envoy.SUPABASE_PRIVATE_URL}}",
+          "description": "Private url of the Envoy API gateway."
+        },
+        "VERIFY_JWT": {
+          "isOptional": false,
+          "defaultValue": "false",
+          "description": "Whether to verify if a JWT is legit on every request."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/functions/**"
+        ]
+      }
+    },
+    "f1d2b7c6-2fa3-41fd-9913-8fa1acd764f5": {
+      "icon": null,
+      "name": "RustFS",
+      "deploy": {
+        "startCommand": null,
+        "healthcheckPath": null,
+        "restartPolicyType": "ON_FAILURE",
+        "restartPolicyMaxRetries": 10
+      },
+      "source": {
+        "repo": "https://github.com/BenIsenstein/pgonrails",
+        "rootDirectory": "/rustfs"
+      },
+      "volumeMounts": {
+        "f1d2b7c6-2fa3-41fd-9913-8fa1acd764f5": {
+          "mountPath": "/data"
+        }
+      },
+      "variables": {
+        "CONSOLE_PORT": {
+          "isOptional": false,
+          "defaultValue": "9001",
+          "description": "Port for the RustFS web console (private network only)."
+        },
+        "PORT": {
+          "isOptional": false,
+          "defaultValue": "9000",
+          "description": "All PG On Rails services declare PORT to standardize building urls within the Railway private network."
+        },
+        "RUSTFS_ACCESS_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{S3_ID}}",
+          "description": "RustFS root access key."
+        },
+        "RUSTFS_CONSOLE_ADDRESS": {
+          "isOptional": false,
+          "defaultValue": "0.0.0.0:${{CONSOLE_PORT}}",
+          "description": "Bind address for the RustFS web console."
+        },
+        "RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS": {
+          "isOptional": false,
+          "defaultValue": "*",
+          "description": "CORS origins allowed by the console."
+        },
+        "RUSTFS_CORS_ALLOWED_ORIGINS": {
+          "isOptional": false,
+          "defaultValue": "*",
+          "description": "CORS origins allowed by the S3 API."
+        },
+        "RUSTFS_SECRET_KEY": {
+          "isOptional": false,
+          "defaultValue": "${{S3_SECRET}}",
+          "description": "RustFS root secret key."
+        },
+        "S3_ENDPOINT": {
+          "isOptional": false,
+          "defaultValue": "http://${{RAILWAY_PRIVATE_DOMAIN}}:${{PORT}}",
+          "description": "Private-network S3 endpoint, referenced by Storage and imgproxy."
+        },
+        "S3_ID": {
+          "isOptional": false,
+          "defaultValue": "supa-storage-${{secret(8, \"abcdef0123456789\")}}",
+          "description": "S3 access key id, owned here and referenced by Storage, imgproxy and the bucket init job."
+        },
+        "S3_SECRET": {
+          "isOptional": false,
+          "defaultValue": "${{secret(32)}}",
+          "description": "S3 secret access key, owned here and referenced by Storage, imgproxy and the bucket init job."
+        },
+        "STORAGE_S3_BUCKET": {
+          "isOptional": false,
+          "defaultValue": "default-bucket",
+          "description": "Bucket Supabase Storage writes to; created by RustFS Bucket Init."
+        }
+      },
+      "build": {
+        "watchPatterns": [
+          "/rustfs/**"
+        ]
+      }
+    }
+  }
+}

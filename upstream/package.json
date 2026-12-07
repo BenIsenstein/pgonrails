@@ -1,0 +1,11 @@
+{
+  "name": "pgonrails-upstream",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "drift": "node drift.mjs"
+  },
+  "dependencies": {
+    "js-yaml": "4.1.0"
+  }
+}
