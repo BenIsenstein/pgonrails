@@ -1,3 +1,6 @@
+> To sync with a new upstream release, follow `.agents/skills/upstream-sync/SKILL.md`.
+> This file is the history of past syncs and the decisions behind them.
+
 # Upstream Sync: supabase/supabase `docker/` 0.5.0 → 0.8.3
 
 Working doc for the branch `feat/upstream-sync-0.8.3`. pgonrails's last real

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Report drift between PG On Rails and upstream self-hosted Supabase (supabase/supabase docker/).
 //
-//   node upstream/drift.mjs --repo <path to a supabase/supabase clone> [--target <ref>]
+//   node upstream/drift.mjs --repo <path to a supabase/supabase clone> [--target <ref>] [--write]
 //
 // The clone can be bare and blobless. --target defaults to the newest self-hosted/v* tag;
 // the baseline is the release recorded in upstream/synced.json. Prints a Markdown report
@@ -11,11 +11,14 @@
 //   - image versions that differ from our Dockerfiles
 //   - upstream files changed since the baseline, with their pgonrails counterparts
 //
+// --write regenerates out-of-sync mirrored files as transform(upstream) instead of only
+// reporting them (review the git diff afterwards).
+//
 // After porting a release, update upstream/synced.json and re-run until it exits 0.
 
 import { execFileSync } from "node:child_process";
-import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdtempSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync } from "node:fs";
+import { join, relative, dirname } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
@@ -24,8 +27,9 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith("--") ? [...acc, [a.slice(2), all[i + 1]]] : acc), [])
 );
+const WRITE = process.argv.includes("--write");
 if (!args.repo) {
-  console.error("usage: node upstream/drift.mjs --repo <supabase clone> [--target <ref>]");
+  console.error("usage: node upstream/drift.mjs --repo <supabase clone> [--target <ref>] [--write]");
   process.exit(2);
 }
 
@@ -127,6 +131,26 @@ const vectorTransform = (s) => {
   return s.replaceAll("http://analytics:4000/", "http://${ANALYTICS_HOST}:${ANALYTICS_PORT}/");
 };
 
+// pgonrails gives each database role its own password instead of sharing POSTGRES_PASSWORD.
+const ROLE_PASSWORDS = {
+  authenticator: "DB_AUTHENTICATOR_PASSWORD",
+  pgbouncer: "DB_PGBOUNCER_PASSWORD",
+  supabase_auth_admin: "DB_AUTH_PASSWORD",
+  supabase_functions_admin: "DB_WEBHOOKS_PASSWORD",
+  supabase_storage_admin: "DB_STORAGE_PASSWORD",
+};
+const psqlVar = (env) => env.replace(/^DB_/, "").toLowerCase();
+const rolesTransform = (s) => {
+  s = s.replace(
+    '\\set pgpass `echo "$POSTGRES_PASSWORD"`\n',
+    Object.values(ROLE_PASSWORDS).map((env) => `\\set ${psqlVar(env)} \`echo "$${env}"\`\n`).join("")
+  );
+  for (const [role, env] of Object.entries(ROLE_PASSWORDS)) {
+    s = s.replace(`ALTER USER ${role} WITH PASSWORD :'pgpass';`, `ALTER USER ${role} WITH PASSWORD :'${psqlVar(env)}';`);
+  }
+  return s;
+};
+
 const MIRRORS = [
   ["envoy/lds.template.yaml", "volumes/api/envoy/lds.template.yaml", ldsTransform],
   ["envoy/cds.template.yaml", "volumes/api/envoy/cds.yaml", cdsTransform],
@@ -137,6 +161,8 @@ const MIRRORS = [
   ["caddy/Caddyfile", "volumes/proxy/caddy/Caddyfile", identity],
   ["functions/functions/deno.jsonc", "volumes/functions/deno.jsonc", identity],
   ["functions/functions/hello/index.ts", "volumes/functions/hello/index.ts", identity],
+  ...["jwt", "logs", "realtime", "_supabase", "webhooks"].map((f) => [`db/scripts/${f}.sql`, `volumes/db/${f}.sql`, identity]),
+  ["db/scripts/roles.sql", "volumes/db/roles.sql", rolesTransform],
   // The main worker directory is mirrored file by file (see below).
 ];
 
@@ -179,7 +205,11 @@ for (const [ourPath, upPath, transform] of mirrors) {
     continue;
   }
   const d = unifiedDiff(transform(up), ours(ourPath), ourPath);
-  if (d) {
+  if (d && WRITE) {
+    mkdirSync(dirname(join(ROOT, ourPath)), { recursive: true });
+    writeFileSync(join(ROOT, ourPath), transform(up));
+    mirrorLines.push(`- \`${ourPath}\` ← \`${upPath}\`: regenerated`);
+  } else if (d) {
     drift = true;
     mirrorLines.push(`- \`${ourPath}\` ← \`${upPath}\``, "", "```diff", d.trimEnd(), "```", "");
   }
