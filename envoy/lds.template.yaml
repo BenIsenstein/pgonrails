@@ -5,8 +5,9 @@ resources:
 
     address:
       socket_address:
-        address: 0.0.0.0
+        address: "::"
         port_value: 8000
+        ipv4_compat: true
 
     filter_chains:
       - filters:

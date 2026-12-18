@@ -62,8 +62,16 @@ const target =
 const identity = (s) => s;
 
 // Realtime reads its tenant from the Host header; Railway's private hostname differs.
+// The listener binds dual-stack like every other pgonrails service: Railway private networks
+// in older environments are IPv6-only, so an IPv4-only gateway is unreachable from Studio,
+// Site and Edge Functions there.
 const ldsTransform = (s) =>
-  s.replaceAll("host_rewrite_literal: realtime-dev.supabase-realtime", "host_rewrite_literal: ${REALTIME_HOST}");
+  s
+    .replaceAll("host_rewrite_literal: realtime-dev.supabase-realtime", "host_rewrite_literal: ${REALTIME_HOST}")
+    .replace(
+      "      socket_address:\n        address: 0.0.0.0\n        port_value: 8000\n",
+      '      socket_address:\n        address: "::"\n        port_value: 8000\n        ipv4_compat: true\n'
+    );
 
 const SERVICES = {
   auth: ["AUTH", "9999"],
