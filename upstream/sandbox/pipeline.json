@@ -1,0 +1,70 @@
+{
+  "$comment": "Steps update-deps.sh runs after fetching, in order, from the pgonrails repo root (bash -euo pipefail). Each step with `inputs` is skipped while its own definition and those paths (git pathspecs at HEAD) are unchanged since its last success; `inputs: []` therefore reruns only when the step itself changes. A step without `inputs` always runs. State: /root/.pipeline-state.json; `--force` runs every step.",
+  "steps": [
+    {
+      "name": "drop-local-automation-branch",
+      "run": "git branch -D automation/upstream-sync 2>/dev/null || true"
+    },
+    {
+      "name": "bun",
+      "run": "mise use -g -q bun@1.5.0 && bun --version",
+      "inputs": []
+    },
+    {
+      "name": "aws-cli",
+      "run": [
+        "uvx -q --from awscli aws --version >/dev/null",
+        "printf '#!/bin/sh\\nexec uvx -q --from awscli aws \"$@\"\\n' >/usr/local/bin/aws",
+        "chmod +x /usr/local/bin/aws"
+      ],
+      "inputs": []
+    },
+    {
+      "name": "upstream-deps",
+      "run": "cd upstream && bun install --frozen-lockfile",
+      "inputs": [
+        "upstream/package.json",
+        "upstream/bun.lock"
+      ]
+    },
+    {
+      "name": "compose-build",
+      "run": "docker compose --env-file .env.example build -q",
+      "inputs": [
+        ".env.example",
+        "docker-compose.yml",
+        "analytics",
+        "auth",
+        "caddy",
+        "db",
+        "envoy",
+        "functions",
+        "imgproxy",
+        "kong",
+        "meta",
+        "pgbouncer",
+        "realtime",
+        "rest",
+        "rustfs",
+        "site",
+        "storage",
+        "studio",
+        "vector"
+      ]
+    },
+    {
+      "name": "image-gc",
+      "$comment": "Remove images compose no longer references (superseded versions) so they don't pile up in the checkpoint every refresh saves back. compose prints built images untagged; image ls adds :latest.",
+      "run": [
+        "docker image prune -f >/dev/null",
+        "keep=$(docker compose --env-file .env.example config --images | sed -E '/:[^/]*$/!s/$/:latest/' | sort -u)",
+        "docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -vxF \"$keep\" | grep -v '<none>' | xargs -r docker image rm >/dev/null || true"
+      ]
+    },
+    {
+      "name": "flush-disk",
+      "$comment": "The caller checkpoints the disk next; flush Docker's metadata so the snapshot is consistent.",
+      "run": "sync"
+    }
+  ]
+}

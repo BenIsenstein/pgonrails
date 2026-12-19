@@ -276,6 +276,15 @@ const COMPOSE = [
 
 const envLines = [];
 const imageLines = [];
+// pgonrails pins every image exactly, so a more exact version of an upstream floating tag
+// (ours `caddy:2.11.9` for upstream `caddy:2`, or any tag for an untagged upstream image)
+// is in sync.
+function satisfies(ours, upstream) {
+  if (!ours || ours === upstream) return ours === upstream;
+  const [upRepo, upTag] = upstream.split(/:(?=[^/]*$)/);
+  const [ourRepo, ourTag] = ours.split(/:(?=[^/]*$)/);
+  return ourRepo === upRepo && (upTag === undefined || !!ourTag?.startsWith(`${upTag}.`));
+}
 const upCache = {};
 const ourCache = {};
 for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
@@ -306,7 +315,7 @@ for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
 
   if (up.image) {
     const from = (ours(`${dir}/Dockerfile`) ?? "").match(/^FROM\s+(\S+)/m)?.[1];
-    if (from !== up.image) {
+    if (!satisfies(from, up.image)) {
       drift = true;
       imageLines.push(`- \`${dir}/Dockerfile\`: \`${from}\` → upstream \`${up.image}\``);
     }

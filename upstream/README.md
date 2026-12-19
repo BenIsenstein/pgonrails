@@ -5,7 +5,7 @@ Tracks how PG On Rails differs from upstream self-hosted Supabase
 
 ```bash
 git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
-cd upstream && npm install && cd ..
+cd upstream && bun install && cd ..
 git --git-dir=/tmp/supabase.git fetch origin '+refs/heads/master:refs/heads/master'
 node upstream/drift.mjs --repo /tmp/supabase.git            # newest self-hosted/v* release
 node upstream/drift.mjs --repo /tmp/supabase.git --target master   # or any commit SHA / tag
@@ -37,15 +37,20 @@ procedure.
 - `drift.mjs`, `synced.json`, `allowlist.json`: the drift report and its state.
 - `railway/`: throwaway test deploys, status/e2e checks, prod alignment and redeploys, the
   Studio crawler (skill steps 5–6).
-- `sandbox/`: unattended syncs in a Railway Sandbox.
-  - `sandbox.mjs` holds the checkpoint name, sandbox size and save-with-retry, shared with
-    the cron.
-  - `build-checkpoint.mjs` builds the `pgonrails-upstream-sync` checkpoint (clones, deps,
-    images; no secrets). Rerun when the sandbox tooling changes.
-  - `update-deps.sh` refreshes a sandbox booted from that checkpoint; the cron then saves
-    the checkpoint again.
+- `sandbox/`: unattended syncs in a Railway Sandbox, booted from the
+  `pgonrails-upstream-sync` checkpoint (clones, tools, deps, images and build cache; no
+  secrets).
+  - `update-deps.sh` refreshes a sandbox. Its contract never changes: fetch both repos,
+    reset pgonrails to `origin/main`, hand off to `pipeline.mjs`, which runs the steps in
+    `pipeline.json` from the fetched commit, skipping steps whose inputs haven't changed.
+    Change what a refresh does in `pipeline.json`.
+  - `refresh-checkpoint.mjs`: boot, `update-deps.sh`, save back. The cron does the same
+    before each sync run (`refreshedSandbox()` in `sandbox.mjs`).
+  - `build-checkpoint.mjs`: from scratch on Railway's current base image, verified before it
+    replaces the checkpoint. Monthly cron; by hand after changing first-time setup.
   - `run.sh <sha>` checks out `automation/upstream-sync` from the remote (or `main`), runs
     OpenCode with the skill, and reports on the open `upstream-drift` issue.
+  - `sandbox.mjs`: checkpoint name, size, auth, save-with-retry; shared with the cron.
 
 ## Automation
 

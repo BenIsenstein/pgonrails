@@ -1,18 +1,33 @@
-// Shared by build-checkpoint.mjs and the pgonrails-cron-jobs upstream-drift job (which
-// imports this from its pgonrails clone), so both create and save sandboxes the same way.
+// Shared by the scripts in this directory and the pgonrails-cron-jobs jobs (which import
+// this from their pgonrails clone), so a laptop and the cron create, refresh and save
+// sandboxes the same way.
 
 import { Sandbox } from "railway";
 
 export const CHECKPOINT = "pgonrails-upstream-sync";
 export const RESOURCES = { cpu: 8, memoryGB: 16 };
+const REFRESH = "bash /root/pgonrails/upstream/sandbox/update-deps.sh";
 
-export function railwayAuth(token = process.env.RAILWAY_CRON_PROJECT_TOKEN) {
+export function railwayAuth(token = process.env.RAILWAY_CRON_PROJECT_TOKEN ?? process.env.RAILWAY_TOKEN) {
   if (!token) throw new Error("a Railway project token for the cron-jobs environment is required");
   return { token, authType: "project-token" };
 }
 
-// Saving now and then fails with "Checkpoint is taking longer than expected. Try again."
-// and succeeds right away on retry; retry once. Reusing the name replaces the checkpoint.
+export function sandboxEnv(extra = {}) {
+  const gh = process.env.GH_PGONRAILS_TOKEN;
+  if (!gh) throw new Error("GH_PGONRAILS_TOKEN is required");
+  return { GH_TOKEN: gh, ...extra };
+}
+
+// Run a command, streaming its output; throw on a non-zero exit.
+export async function run(sbx, cmd, opts = {}) {
+  const r = await sbx.exec(cmd, { onStdout: (d) => process.stdout.write(d), onStderr: (d) => process.stderr.write(d), ...opts });
+  if (r.exitCode !== 0) throw new Error(`exit ${r.exitCode}: ${cmd}`);
+  return r;
+}
+
+// Saving now and then fails ("Checkpoint is taking longer than expected", HTTP 503) and
+// succeeds right away on retry; retry once. Reusing a name replaces that checkpoint.
 export async function saveCheckpoint(sbx, name = CHECKPOINT) {
   try {
     return await sbx.checkpoint(name);
@@ -22,4 +37,19 @@ export async function saveCheckpoint(sbx, name = CHECKPOINT) {
   }
 }
 
-export { Sandbox };
+// Boot from the checkpoint, refresh it (update-deps.sh), save it back, and return the live
+// sandbox for the caller to use or destroy.
+export async function refreshedSandbox({ auth = railwayAuth(), env = {}, destroyAfterIdleMinutes = 30 } = {}) {
+  const sbx = await Sandbox.create(CHECKPOINT, { ...auth, resources: RESOURCES, destroyAfterIdleMinutes, env: sandboxEnv(env) });
+  console.log(`sandbox ${sbx.id} (from ${CHECKPOINT})`);
+  try {
+    await run(sbx, REFRESH);
+    await saveCheckpoint(sbx);
+    return sbx;
+  } catch (e) {
+    await sbx.destroy();
+    throw e;
+  }
+}
+
+export { Sandbox, REFRESH };

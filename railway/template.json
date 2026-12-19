@@ -796,7 +796,7 @@
         "restartPolicyMaxRetries": 10
       },
       "source": {
-        "image": "rustfs/rc"
+        "image": "rustfs/rc:v0.1.38"
       },
       "variables": {
         "RUSTFS_HOST": {

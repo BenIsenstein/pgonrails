@@ -61,7 +61,7 @@ merge, never touch prod.
 ```sh
 [ -d /tmp/supabase.git ] || git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
 git --git-dir=/tmp/supabase.git fetch --tags origin '+refs/heads/master:refs/heads/master'
-(cd upstream && npm install)
+(cd upstream && bun install)   # already done in a sandbox
 node upstream/drift.mjs --repo /tmp/supabase.git --target <target> > /tmp/drift.md
 ```
 
