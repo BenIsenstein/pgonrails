@@ -26,6 +26,15 @@ main() {
   docker compose --env-file .env.example pull -q --ignore-buildable
   docker compose --env-file .env.example build -q
   docker image prune -f >/dev/null
+  # Superseded images (old FROM versions after a bump) would otherwise pile up in the
+  # checkpoint, which every run saves back. Keep exactly what compose references now.
+  # (`prune --filter until=` goes by build date, which would drop current upstream images.)
+  local keep
+  keep=$(docker compose --env-file .env.example config --images | sed -E '/:[^/]*$/!s/$/:latest/' | sort -u)
+  docker image ls --format '{{.Repository}}:{{.Tag}}' | grep -vxF "$keep" | grep -v '<none>' \
+    | xargs -r docker image rm >/dev/null || true
+  # The caller checkpoints the disk next; flush Docker's metadata so the snapshot is consistent.
+  sync
 
   echo "update-deps: pgonrails $(git rev-parse --short HEAD), supabase master $(git --git-dir=/root/supabase.git rev-parse --short master)"
 }
