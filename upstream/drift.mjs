@@ -191,7 +191,7 @@ const MIRRORS = [
   ["caddy/Caddyfile", "volumes/proxy/caddy/Caddyfile", identity],
   ["functions/functions/deno.jsonc", "volumes/functions/deno.jsonc", identity],
   ["functions/functions/hello/index.ts", "volumes/functions/hello/index.ts", identity],
-  ...["jwt", "logs", "realtime", "_supabase", "webhooks"].map((f) => [`db/scripts/${f}.sql`, `volumes/db/${f}.sql`, identity]),
+  ...["jwt", "logs", "realtime", "_supabase", "webhooks", "privileges"].map((f) => [`db/scripts/${f}.sql`, `volumes/db/${f}.sql`, identity]),
   ["db/scripts/roles.sql", "volumes/db/roles.sql", rolesTransform],
   // The main worker directory is mirrored file by file (see below).
 ];

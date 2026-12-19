@@ -485,7 +485,7 @@
         },
         "GOTRUE_EXTERNAL_PHONE_ENABLED": {
           "isOptional": false,
-          "defaultValue": "true",
+          "defaultValue": "false",
           "description": "Allow phone sign-up and sign-in (requires an SMS provider)."
         },
         "GOTRUE_JWT_ADMIN_ROLES": {
@@ -635,7 +635,7 @@
         },
         "GOTRUE_SMS_AUTOCONFIRM": {
           "isOptional": false,
-          "defaultValue": "true",
+          "defaultValue": "false",
           "description": "Confirm phone sign-ups without an SMS OTP."
         },
         "GOTRUE_SMTP_ADMIN_EMAIL": {
