@@ -25,7 +25,6 @@ main() {
 
   docker compose --env-file .env.example pull -q --ignore-buildable
   docker compose --env-file .env.example build -q
-  docker builder prune -af >/dev/null   # ~8 GB of build cache slows checkpointing
   docker image prune -f >/dev/null
 
   echo "update-deps: pgonrails $(git rev-parse --short HEAD), supabase master $(git --git-dir=/root/supabase.git rev-parse --short master)"

@@ -38,6 +38,8 @@ procedure.
 - `railway/`: throwaway test deploys, status/e2e checks, prod alignment and redeploys, the
   Studio crawler (skill steps 5–6).
 - `sandbox/`: unattended syncs in a Railway Sandbox.
+  - `sandbox.mjs` holds the checkpoint name, sandbox size and save-with-retry, shared with
+    the cron.
   - `build-checkpoint.mjs` builds the `pgonrails-upstream-sync` checkpoint (clones, deps,
     images; no secrets). Rerun when the sandbox tooling changes.
   - `update-deps.sh` refreshes a sandbox booted from that checkpoint; the cron then saves

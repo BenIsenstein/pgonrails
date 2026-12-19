@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Build (or rebuild) the pgonrails-upstream-sync sandbox checkpoint that upstream-drift
-// boots its sync runs from: clones of pgonrails and supabase, upstream/ deps and the
-// compose images. No secrets are written to disk; runs get them through sandbox env.
+// boots its sync runs from: clones of pgonrails and supabase, upstream/ deps, the compose
+// images and their build cache. No secrets are written to disk; runs get them through
+// sandbox env.
 //
 //   node --env-file=.env upstream/sandbox/build-checkpoint.mjs
 //
@@ -9,15 +10,12 @@
 // GH_PGONRAILS_TOKEN. Rerun whenever the sandbox tooling changes; the cron refreshes the
 // clones and images itself on every run.
 
-import { Sandbox } from "railway";
+import { Sandbox, CHECKPOINT, RESOURCES, railwayAuth, saveCheckpoint } from "./sandbox.mjs";
 
-export const CHECKPOINT = "pgonrails-upstream-sync";
-export const RESOURCES = { cpu: 8, memoryGB: 16 };
-
-const auth = { token: process.env.RAILWAY_CRON_PROJECT_TOKEN, authType: "project-token" };
+const auth = railwayAuth();
 const gh = process.env.GH_PGONRAILS_TOKEN;
-if (!auth.token || !gh) {
-  console.error("RAILWAY_CRON_PROJECT_TOKEN and GH_PGONRAILS_TOKEN are required");
+if (!gh) {
+  console.error("GH_PGONRAILS_TOKEN is required");
   process.exit(2);
 }
 
@@ -31,8 +29,7 @@ try {
   await run("gh auth setup-git && git clone -q https://github.com/BenIsenstein/pgonrails /root/pgonrails");
   await run("bash /root/pgonrails/upstream/sandbox/update-deps.sh");
 
-  // Reusing the name replaces the previous checkpoint.
-  const cp = await sbx.checkpoint(CHECKPOINT);
+  const cp = await saveCheckpoint(sbx);
   console.log(`checkpoint ${cp.key} (${cp.id})`);
 } finally {
   await sbx.destroy();
