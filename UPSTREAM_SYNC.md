@@ -388,3 +388,57 @@ Other tests, utils and the override files were 3-way merged
 
 test-self-hosted 48/48, test-auth-keys 62/62, test-s3 18/18,
 test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs 15/15.
+
+# Upstream Sync: 0.8.6 → 226c4aab90 (2026-12-19)
+
+Synced `docker/` from `d65dacdb74` (0.8.6) to `226c4aab90` (still 0.8.6).
+
+## Ported
+
+- Edge Functions internal metrics (`/_internal/metrics`): new main-worker
+  `metrics.ts`, mirrored worker entry, Envoy + Kong routes blocking
+  `/functions/v1/_internal/metrics` with the function-not-found response, and
+  matching gateway-header assertions in `tests/test-self-hosted.sh`.
+- Envoy accepts lower-case `bearer ` auth schemes (mirrored `lds.template.yaml`);
+  `tests/test-auth-keys.sh` covers a lower-case bearer user JWT.
+- `db/scripts/privileges.sql` (new mirror, also copied in `db/Dockerfile` and
+  `db/pg15.Dockerfile` as `99-privileges.sql`) revokes the API roles' default
+  privileges on new objects in `public`; `db/scripts/webhooks.sql` regenerated
+  without the pg_net grant override.
+- Key scripts (`utils/add-new-auth-keys.sh`, `generate-keys.sh`,
+  `rotate-new-api-keys.sh`) now refuse to run non-interactively without
+  `--update-env`, keep one `.env.old` backup per run, and use temp-file sed
+  replacements. `.gitignore` ignores the backup/temp files.
+- Phone sign-up defaults to off: `ENABLE_PHONE_SIGNUP=false`,
+  `ENABLE_PHONE_AUTOCONFIRM=false` in `.env.example`, and the Railway template's
+  `GOTRUE_EXTERNAL_PHONE_ENABLED` / `GOTRUE_SMS_AUTOCONFIRM` defaults become
+  `false`.
+- `run.sh` adds `--remove-orphans` to start/stop/recreate.
+- New `tests/test-functions-codes.sh`, adapted to the repo root /
+  `functions/functions`.
+- `upstream/drift.mjs` mirrors `privileges.sql`.
+
+## Skipped (not used by pgonrails)
+
+- `update.sh`, `tests/test-update.sh`, `setup.sh`, `reset.sh` (ours is a custom
+  reset script that already runs compose down with `--remove-orphans` without
+  explicit `-f` files), `dev/data.sql`, `CONFIG.md` (synced by the
+  sync-config-reference cron). Upstream's commented
+  `GOTRUE_EXTERNAL_GOOGLE_SKIP_NONCE_CHECK` compose line has no counterpart in
+  our compose file.
+
+## Decisions for review
+
+- Applied upstream's new phone sign-up default (`false`) to `.env.example` and
+  the Railway template; existing deployments keep their configured values.
+- Added the missing `SUPABASE_JWKS` uncomment line in
+  `utils/add-new-auth-keys.sh` (upstream had it already) so the helper matches
+  the commented line in our `docker-compose.yml`.
+
+## Verified (local compose, keys generated with add-new-auth-keys.sh)
+
+test-self-hosted 57/57, test-auth-keys 63/63, test-s3 18/18,
+test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs
+15/15, test-functions-codes 80/80 passed (5 auth cases skipped, VERIFY_JWT
+disabled). `node railway/template.mjs check` and
+`docker compose --env-file .env.example config -q` pass.
