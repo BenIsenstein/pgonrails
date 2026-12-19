@@ -6,8 +6,9 @@ Tracks how PG On Rails differs from upstream self-hosted Supabase
 ```bash
 git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
 cd upstream && npm install && cd ..
+git --git-dir=/tmp/supabase.git fetch origin '+refs/heads/master:refs/heads/master'
 node upstream/drift.mjs --repo /tmp/supabase.git            # newest self-hosted/v* release
-node upstream/drift.mjs --repo /tmp/supabase.git --target self-hosted/v0.8.6
+node upstream/drift.mjs --repo /tmp/supabase.git --target master   # or any commit SHA / tag
 node upstream/drift.mjs --repo /tmp/supabase.git --write   # regenerate out-of-sync mirrored files
 ```
 
@@ -21,8 +22,11 @@ The report (Markdown, exit code 1 when anything needs attention) covers:
   or removed since the last sync.
 - **Image versions**: every upstream image, including the override files, against our
   Dockerfiles.
-- **Upstream changes** since the release in `synced.json`, and that range of the changelog.
+- **Upstream commits and changes** under `docker/` since the commit in `synced.json`, and
+  the `CHANGELOG.md` lines added in that range.
 
-After porting a release, set `synced.json` to it and re-run until the report is clean.
+`synced.json` records the upstream `commit` we're synced to and the newest `release` that
+commit contains. After porting, set both to the values the report header prints for the
+target and re-run until the report is clean.
 The pgonrails-cron-jobs `upstream-drift` job runs this on new releases and files a
 GitHub issue with the report.

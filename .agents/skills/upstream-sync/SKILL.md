@@ -9,12 +9,19 @@ PG On Rails mirrors `supabase/supabase` `docker/`, restructured as one directory
 (each with a Dockerfile) and deployed to Railway from `railway/template.json`. The
 update-images automation only bumps `FROM` lines; everything else in a release (compose
 patterns, env vars, gateway routing, the functions main worker, init SQL, tests, utils) is
-ported by hand with this skill. Goal: functional and API-surface parity with the newest
-`self-hosted/v*` release.
+ported by hand with this skill. Goal: functional and API-surface parity with a target
+upstream commit, not just a numbered release.
+
+The target usually arrives in the first message, from the pgonrails-cron-jobs `docker/`
+watcher or the maintainer: *"Sync pgonrails with upstream supabase. New target commit:
+`<sha>`"*. Use that SHA as `<target>` everywhere below. With no SHA given, use the current
+`master` HEAD of supabase/supabase (`git ls-remote https://github.com/supabase/supabase
+refs/heads/master`) and say so; a `self-hosted/vX.Y.Z` tag is also a valid target.
 
 Read first: the newest section of `UPSTREAM_SYNC.md` (how the last sync went),
-`upstream/README.md`, `upstream/synced.json` (the release we're on), and any open GitHub
-issue labeled `upstream-drift` (the daily cron's report).
+`upstream/README.md`, `upstream/synced.json` (`commit`: the upstream commit we're synced to;
+`release`: the newest release that commit contains), and any open GitHub issue labeled
+`upstream-drift` (the cron's report).
 
 ## Ground rules (decided with the maintainer, don't re-litigate)
 
@@ -40,28 +47,33 @@ issue labeled `upstream-drift` (the daily cron's report).
 
 ```sh
 git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
-git --git-dir=/tmp/supabase.git fetch --tags
+git --git-dir=/tmp/supabase.git fetch --tags origin '+refs/heads/master:refs/heads/master'
 (cd upstream && npm install)
-node upstream/drift.mjs --repo /tmp/supabase.git > /tmp/drift.md   # newest release by default
+node upstream/drift.mjs --repo /tmp/supabase.git --target <target> > /tmp/drift.md
 ```
 
-The report lists mirrored files out of sync, upstream env vars missing from our compose
-files, image mismatches, every upstream file changed since `synced.json`, and the changelog
-for that range. The changelog says *why*; read every section (security notes, "requires
-`docker-compose.yml` update", one-way migrations, behavior changes).
+The header shows the synced and target commits (and the release each contains). The report
+lists mirrored files out of sync, upstream env vars missing from our compose files, image
+mismatches, every upstream commit and file under `docker/` changed since `synced.json`'s
+commit, and the `CHANGELOG.md` lines added in that range. Commits and changelog say *why*;
+read every entry (security notes, "requires `docker-compose.yml` update", one-way
+migrations, behavior changes) and open the PRs (`#NNNNN`) for anything non-obvious. Between
+releases the changelog entries sit under `## Unreleased`.
 
-For reading or 3-way merging whole files, export both releases. Use a sparse checkout, not
+For reading or 3-way merging whole files, export both commits (`<synced>` is
+`synced.json`'s `commit`). Use a sparse checkout, not
 `git archive` on the blobless clone (that fetches blobs one at a time and takes minutes):
 
 ```sh
 git clone -q --filter=blob:none --no-checkout https://github.com/supabase/supabase /tmp/up
 cd /tmp/up && git sparse-checkout set docker
-for v in <synced> <target>; do git checkout -q self-hosted/v$v && mkdir -p /tmp/up-$v && cp -r docker /tmp/up-$v/; done
+for c in <synced> <target>; do git checkout -q $c && mkdir -p /tmp/up-$c && cp -r docker /tmp/up-$c/; done
 ```
 
 ## 2. Branch and take the image bumps
 
-`git checkout -b feat/upstream-sync-<target>` from `main`. If an
+`git checkout -b feat/upstream-sync-<short target sha>` from `main` (use the version,
+e.g. `feat/upstream-sync-0.8.7`, when the target is a release tag). If an
 `automation/update-image-versions-*` PR is open, merge its branch in (`git merge
 origin/automation/...`) rather than redoing the bumps; merging this sync later closes it.
 
@@ -90,8 +102,9 @@ Then mirror every compose/env change in `railway/template.json`:
 - `node railway/template.mjs check` must pass.
 
 Finish the port with `node upstream/drift.mjs --repo /tmp/supabase.git --target <target>`:
-only the "Upstream changes"/"Changelog" sections may remain. Then set
-`upstream/synced.json` to the target and re-run until it exits 0.
+only the "Upstream commits"/"Upstream changes"/"Changelog additions" sections may remain.
+Then set `upstream/synced.json` to the full target SHA (`commit`) and the release the header
+prints for it (`release`), and re-run until it exits 0.
 
 ## 4. Verify locally (compose)
 

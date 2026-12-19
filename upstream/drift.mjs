@@ -3,18 +3,21 @@
 //
 //   node upstream/drift.mjs --repo <path to a supabase/supabase clone> [--target <ref>] [--write]
 //
-// The clone can be bare and blobless. --target defaults to the newest self-hosted/v* tag;
-// the baseline is the release recorded in upstream/synced.json. Prints a Markdown report
-// and exits 1 when anything needs attention:
+// The clone can be bare and blobless. --target is any ref or commit SHA in the clone (e.g. a
+// supabase/supabase master commit) and defaults to the newest self-hosted/v* tag. The
+// baseline is upstream/synced.json's `commit` (falling back to its `release` tag). Prints a
+// Markdown report and exits 1 when anything needs attention:
 //   - mirrored files that no longer equal transform(upstream) (see MIRRORS)
 //   - upstream env vars missing from our compose files (minus upstream/allowlist.json)
 //   - image versions that differ from our Dockerfiles
-//   - upstream files changed since the baseline, with their pgonrails counterparts
+//   - upstream commits and files changed since the baseline, plus the CHANGELOG.md additions
 //
 // --write regenerates out-of-sync mirrored files as transform(upstream) instead of only
 // reporting them (review the git diff afterwards).
 //
-// After porting a release, update upstream/synced.json and re-run until it exits 0.
+// After porting, set upstream/synced.json to the values the report header prints for the
+// target (`commit`, and `release`: the newest release the target contains) and re-run until
+// it exits 0.
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, mkdtempSync, mkdirSync } from "node:fs";
@@ -50,10 +53,29 @@ const ours = (path) => (existsSync(join(ROOT, path)) ? readFileSync(join(ROOT, p
 
 const synced = JSON.parse(readFileSync(join(ROOT, "upstream/synced.json"), "utf8"));
 const allowlist = JSON.parse(readFileSync(join(ROOT, "upstream/allowlist.json"), "utf8"));
-const baseline = `self-hosted/v${synced.release}`;
-const target =
+const rev = (ref) => {
+  try {
+    return git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`).trim();
+  } catch {
+    console.error(`unknown upstream ref: ${ref} (fetch it into ${args.repo} first)`);
+    process.exit(2);
+  }
+};
+const short = (sha) => sha.slice(0, 10);
+const targetRef =
   args.target ??
   git("tag", "-l", "self-hosted/v*", "--sort=-v:refname").split("\n").filter(Boolean)[0];
+const baseline = rev(synced.commit ?? `self-hosted/v${synced.release}`);
+const target = rev(targetRef);
+const targetRelease = git("describe", "--tags", "--abbrev=0", "--match", "self-hosted/v*", target)
+  .trim()
+  .replace("self-hosted/v", "");
+let isAncestor = true;
+try {
+  git("merge-base", "--is-ancestor", baseline, target);
+} catch {
+  isAncestor = false;
+}
 
 // ---------------------------------------------------------------------------
 // Mirrored files: ours must equal transform(upstream), byte for byte.
@@ -275,7 +297,7 @@ for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
   }
   if (added.length || removed.length) {
     envLines.push(
-      `- \`${upFile}\` **${upSvc}** since ${synced.release}: ` +
+      `- \`${upFile}\` **${upSvc}** since ${short(baseline)}: ` +
         [added.length && `added ${added.map((k) => `\`${k}\``).join(", ")}`, removed.length && `removed ${removed.map((k) => `\`${k}\``).join(", ")}`]
           .filter(Boolean)
           .join("; ")
@@ -297,9 +319,12 @@ section("Image versions", imageLines);
 // Everything upstream changed since the baseline (review list).
 // ---------------------------------------------------------------------------
 
+const commits = git("log", "--format=- %h %s", `${baseline}..${target}`, "--", "docker").split("\n").filter(Boolean);
+section(`Upstream commits ${short(baseline)}..${short(target)} touching docker/`, commits);
+
 const changed = git("diff", "--name-status", baseline, target, "--", "docker").split("\n").filter(Boolean);
 section(
-  `Upstream changes ${baseline} → ${target}`,
+  `Upstream changes ${short(baseline)} → ${short(target)}`,
   changed.map((l) => {
     const [status, path] = l.split("\t");
     return `- ${status} \`${path}\``;
@@ -307,11 +332,17 @@ section(
 );
 if (baseline !== target && changed.length) drift = true;
 
-const changelog = show(target, "CHANGELOG.md") ?? "";
-const start = changelog.search(/^## \[/m);
-const end = changelog.indexOf(`## [${synced.release}]`);
-if (start !== -1 && end > start) section("Changelog", [changelog.slice(start, end).trim()]);
+// CHANGELOG.md lines added since the baseline (works between any two commits, not just releases).
+const changelog = git("diff", "-U0", baseline, target, "--", "docker/CHANGELOG.md")
+  .split("\n")
+  .filter((l) => l.startsWith("+") && !l.startsWith("+++"))
+  .map((l) => l.slice(1));
+if (changelog.length) section("Changelog additions", [changelog.join("\n").trim()]);
 
-console.log(`# Upstream drift: pgonrails (synced ${synced.release}) vs ${target}\n`);
+console.log(`# Upstream drift: pgonrails vs ${targetRef}\n`);
+console.log(`- Synced: \`${synced.commit ?? "(none)"}\` (release ${synced.release})`);
+console.log(`- Target: \`${target}\` (release ${targetRelease})`);
+if (!isAncestor) console.log(`- **Warning:** the synced commit is not an ancestor of the target; the change lists may include reverts.`);
+console.log();
 console.log(report.length ? report.join("\n") : "No drift.");
 process.exit(drift ? 1 : 0);
