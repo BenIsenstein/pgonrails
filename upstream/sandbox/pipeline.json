@@ -31,6 +31,15 @@
       ]
     },
     {
+      "name": "compose-pull",
+      "$comment": "Images compose uses without building (rustfs/rc). All are pinned, so this only needs to run when the compose files change.",
+      "run": "docker compose --env-file .env.example pull -q --ignore-buildable",
+      "inputs": [
+        ".env.example",
+        "docker-compose.yml"
+      ]
+    },
+    {
       "name": "compose-build",
       "run": "docker compose --env-file .env.example build -q",
       "inputs": [
