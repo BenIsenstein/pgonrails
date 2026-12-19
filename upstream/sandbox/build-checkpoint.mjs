@@ -16,7 +16,7 @@ const VERIFY = [
   "docker system df",
   "opencode --version",
   "gh --version | head -1",
-  "bun --version",
+  "(cd /root/pgonrails/upstream && bun --version)",
   "aws --version",
   "cd /root/pgonrails && docker compose --env-file .env.example build -q && git status --short --branch",
 ].join(" && ");

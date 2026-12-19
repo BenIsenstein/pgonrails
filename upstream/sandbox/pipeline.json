@@ -7,8 +7,11 @@
     },
     {
       "name": "bun",
-      "run": "mise use -g -q bun@1.5.0 && bun --version",
-      "inputs": []
+      "$comment": "bun's version lives in upstream/mise.toml; mise's shims resolve it inside upstream/.",
+      "run": "(mise unuse -g -q bun 2>/dev/null || true) && cd upstream && mise trust -q mise.toml && mise install -q && bun --version",
+      "inputs": [
+        "upstream/mise.toml"
+      ]
     },
     {
       "name": "aws-cli",
