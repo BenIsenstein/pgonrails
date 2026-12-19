@@ -28,5 +28,26 @@ The report (Markdown, exit code 1 when anything needs attention) covers:
 `synced.json` records the upstream `commit` we're synced to and the newest `release` that
 commit contains. After porting, set both to the values the report header prints for the
 target and re-run until the report is clean.
-The pgonrails-cron-jobs `upstream-drift` job runs this on new releases and files a
-GitHub issue with the report.
+
+## Layout
+
+All upstream-sync tooling lives here; `.agents/skills/upstream-sync/SKILL.md` is only the
+procedure.
+
+- `drift.mjs`, `synced.json`, `allowlist.json`: the drift report and its state.
+- `railway/`: throwaway test deploys, status/e2e checks, prod alignment and redeploys, the
+  Studio crawler (skill steps 5–6).
+- `sandbox/`: unattended syncs in a Railway Sandbox.
+  - `build-checkpoint.mjs` builds the `pgonrails-upstream-sync` checkpoint (clones, deps,
+    images; no secrets). Rerun when the sandbox tooling changes.
+  - `update-deps.sh` refreshes a sandbox booted from that checkpoint; the cron then saves
+    the checkpoint again.
+  - `run.sh <sha>` checks out `automation/upstream-sync` from the remote (or `main`), runs
+    OpenCode with the skill, and reports on the open `upstream-drift` issue.
+
+## Automation
+
+The pgonrails-cron-jobs `upstream-drift` job checks hourly for upstream commits under
+`docker/` newer than `synced.json`'s `commit` (read from `automation/upstream-sync` when it
+exists, else `main`), files the report as an `upstream-drift` issue, and launches a sandbox
+sync. All automated upstream work shares the `automation/upstream-sync` branch and PR.

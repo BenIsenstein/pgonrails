@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# Run one unattended upstream sync inside a pgonrails-upstream-sync sandbox, then report on
+# the open upstream-drift issue. Started detached by the upstream-drift cron after
+# update-deps.sh.
+#
+#   upstream/sandbox/run.sh <upstream commit sha>
+#
+# Env: GH_TOKEN (pgonrails contents/PRs/issues), OPENCODE_API_KEY, optional
+# UPSTREAM_SYNC_MODEL. Writes the full log to /root/run.log and the exit code to
+# /root/run.status (the cron reads both when it reaps a run that never reported).
+#
+# Wrapped in main() so bash parses the whole script before git checkout can rewrite it.
+main() {
+  set -uo pipefail
+  local target=${1:?usage: run.sh <upstream commit sha>}
+  local model=${UPSTREAM_SYNC_MODEL:-opencode-go/deepseek-v4.1-flash}
+  local log=/root/run.log
+  rm -f /root/run.status
+  : >"$log"
+  exec > >(tee -a "$log") 2>&1
+
+  cd /root/pgonrails
+  gh auth setup-git
+  git config user.name "PG On Rails upstream sync"
+  git config user.email "upstream-sync@users.noreply.github.com"
+  ln -sfn /root/supabase.git /tmp/supabase.git
+  git --git-dir=/root/supabase.git fetch -q --tags origin '+refs/heads/master:refs/heads/master'
+
+  # Build on the open automation branch if there is one, never on a stale local copy.
+  git fetch -q --prune origin
+  local base=origin/automation/upstream-sync
+  git rev-parse -q --verify "$base" >/dev/null || base=origin/main
+  git checkout -q -B automation/upstream-sync "$base"
+
+  local issue
+  issue=$(gh issue list --label upstream-drift --state open --json number -q '.[0].number')
+
+  local status=0
+  opencode run --auto --archived --title "upstream sync ${target:0:10}" --model "$model" \
+    "Sync pgonrails with upstream supabase. New target commit: $target
+
+This is an unattended run in a Railway Sandbox: follow the upstream-sync skill's
+\"Unattended runs\" section. Already done for you: step 1's upstream clone is at
+/tmp/supabase.git (fetched), and step 2 (you are on automation/upstream-sync, based on
+$base). The open upstream-drift issue is #${issue:-none}." || status=$?
+
+  echo "$status" >/root/run.status
+  report "$status" "$target" "$issue"
+  return "$status"
+}
+
+report() {
+  local status=$1 target=$2 issue=$3
+  [ -n "$issue" ] || return 0
+  local pr body
+  pr=$(gh pr list --head automation/upstream-sync --state open --json url -q '.[0].url')
+  body=$(mktemp)
+  {
+    if [ "$status" = 0 ]; then echo "Sandbox sync to \`${target:0:10}\` finished."; else echo "Sandbox sync to \`${target:0:10}\` **failed** (exit $status)."; fi
+    echo
+    echo "PR: ${pr:-none open}"
+    echo
+    echo "<details><summary>Run log (tail)</summary>"
+    echo
+    echo '```'
+    tail -c 50000 /root/run.log
+    echo '```'
+    echo "</details>"
+  } >"$body"
+  gh issue comment "$issue" --body-file "$body" >/dev/null
+}
+
+main "$@"

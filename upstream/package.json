@@ -6,6 +6,7 @@
     "drift": "node drift.mjs"
   },
   "dependencies": {
-    "js-yaml": "4.1.0"
+    "js-yaml": "4.1.0",
+    "railway": "3.26.0"
   }
 }

@@ -2,7 +2,7 @@
 (environment, else the repo's .env)."""
 import json, os, pathlib, re, urllib.error, urllib.request
 
-REPO = pathlib.Path(__file__).resolve().parents[4]
+REPO = pathlib.Path(__file__).resolve().parents[2]
 PROD_PROJECT = "cd22524a-2d8b-4ec7-8ea5-bedb4df89632"
 PROD_ENV = "4f9133fe-f189-4160-944b-45ad5d2f039d"  # the project also has PR environments
 

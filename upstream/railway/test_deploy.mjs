@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 import { createHmac, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
-const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
+const REPO = fileURLToPath(new URL("../../", import.meta.url));
 const TEMPLATE_ID = "f6965ebc-7a84-4cad-8070-c36ee3d4c9fd";
 const WORKSPACE_ID = "6b81f102-dec6-4730-87a9-3e17742655e9";
 const arg = (n) => { const i = process.argv.indexOf(`--${n}`); return i > -1 ? process.argv[i + 1] : undefined; };

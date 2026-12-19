@@ -12,8 +12,8 @@ patterns, env vars, gateway routing, the functions main worker, init SQL, tests,
 ported by hand with this skill. Goal: functional and API-surface parity with a target
 upstream commit, not just a numbered release.
 
-The target usually arrives in the first message, from the pgonrails-cron-jobs `docker/`
-watcher or the maintainer: *"Sync pgonrails with upstream supabase. New target commit:
+The target usually arrives in the first message, from the pgonrails-cron-jobs
+`upstream-drift` job (via `upstream/sandbox/run.sh`) or the maintainer: *"Sync pgonrails with upstream supabase. New target commit:
 `<sha>`"*. Use that SHA as `<target>` everywhere below. With no SHA given, use the current
 `master` HEAD of supabase/supabase (`git ls-remote https://github.com/supabase/supabase
 refs/heads/master`) and say so; a `self-hosted/vX.Y.Z` tag is also a valid target.
@@ -22,6 +22,19 @@ Read first: the newest section of `UPSTREAM_SYNC.md` (how the last sync went),
 `upstream/README.md`, `upstream/synced.json` (`commit`: the upstream commit we're synced to;
 `release`: the newest release that commit contains), and any open GitHub issue labeled
 `upstream-drift` (the cron's report).
+
+All sync tooling lives in `upstream/`: `drift.mjs`, `railway/` (test deploys, prod
+alignment, e2e) and `sandbox/` (the unattended Railway Sandbox flow). This skill is only the
+procedure.
+
+## Unattended runs
+
+When the prompt says the run is unattended (`upstream/sandbox/run.sh` sends it), nobody can
+answer questions. Wherever this skill says to ask the maintainer, choose the option that
+keeps pgonrails' current behavior (or upstream's documented default for brand-new settings),
+keep going, and list every such call under **Decisions for review** in the PR body. Do
+steps 1–4 and open/update the PR (step 6.1); skip step 5 and the rest of step 6. Never
+merge, never touch prod.
 
 ## Ground rules (decided with the maintainer, don't re-litigate)
 
@@ -46,7 +59,7 @@ Read first: the newest section of `UPSTREAM_SYNC.md` (how the last sync went),
 ## 1. Get upstream and the drift report
 
 ```sh
-git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
+[ -d /tmp/supabase.git ] || git clone --bare --filter=blob:none https://github.com/supabase/supabase /tmp/supabase.git
 git --git-dir=/tmp/supabase.git fetch --tags origin '+refs/heads/master:refs/heads/master'
 (cd upstream && npm install)
 node upstream/drift.mjs --repo /tmp/supabase.git --target <target> > /tmp/drift.md
@@ -70,12 +83,24 @@ cd /tmp/up && git sparse-checkout set docker
 for c in <synced> <target>; do git checkout -q $c && mkdir -p /tmp/up-$c && cp -r docker /tmp/up-$c/; done
 ```
 
-## 2. Branch and take the image bumps
+## 2. Branch
 
-`git checkout -b feat/upstream-sync-<short target sha>` from `main` (use the version,
-e.g. `feat/upstream-sync-0.8.7`, when the target is a release tag). If an
-`automation/update-image-versions-*` PR is open, merge its branch in (`git merge
-origin/automation/...`) rather than redoing the bumps; merging this sync later closes it.
+All upstream work, by hand or automated (this sync, the update-images cron), shares one
+branch and PR: `automation/upstream-sync`. Never trust a local copy of it (a checkpointed
+sandbox or old clone may hold one the remote already deleted after a merge):
+
+```sh
+git fetch --prune origin
+base=origin/automation/upstream-sync
+git rev-parse -q --verify $base >/dev/null || base=origin/main
+git checkout -B automation/upstream-sync $base   # -B resets any stale local copy
+```
+
+`upstream/sandbox/run.sh` does this before the agent starts; skip it when the prompt says so.
+
+When the branch already exists, build on it: keep its commits (the maintainer may have
+pushed fixes) and use *its* `upstream/synced.json` as the baseline. Merge `origin/main` in if
+it has moved.
 
 ## 3. Port, by kind of change
 
@@ -117,6 +142,8 @@ cp .env.example .env && sed -i 's/^KONG_PORT=.*/KONG_PORT=8100/' .env && echo RE
 sh utils/add-new-auth-keys.sh --update-env      # opaque + asymmetric keys, uncomments JWKS lines
 COMPOSE_PROJECT_NAME=pgsync docker compose up -d --build
 export COMPOSE_PROJECT_NAME=pgsync PATH=<dir with an `aws` shim: exec uvx -q --from awscli aws "$@">:$PATH
+# Realtime reports unhealthy for its first ~30s (so `up --wait` fails); wait it out.
+for i in $(seq 60); do docker compose ps --format '{{.Health}}' | grep -qE 'starting|unhealthy' || break; sleep 5; done
 for t in test-self-hosted test-auth-keys test-s3 test-functions-cors test-response-sandbox test-container-logs; do
   sh tests/$t.sh http://localhost:8100 | grep -E 'FAIL|Results'; done
 ```
@@ -127,12 +154,12 @@ All suites must pass (last sync: 48, 62, 18, 12, 43, 15). Tear down:
 
 ## 5. Verify on Railway
 
-Push the branch, then use the scripts in this skill's `scripts/` (Railway token from the
+Push the branch, then use the scripts in `upstream/railway/` (Railway token from the
 repo's `.env`; prod ids are built in):
 
 ```sh
-S=.agents/skills/upstream-sync/scripts
-node $S/test_deploy.mjs --branch feat/upstream-sync-<target>   # prints a throwaway project id
+S=upstream/railway
+node $S/test_deploy.mjs --branch automation/upstream-sync   # prints a throwaway project id
 python3 $S/status.py <project> --wait
 python3 $S/e2e.py <project>                                     # 14 checks, cleans up
 d=$(mktemp -d) && python3 $S/make_env.py <project> > $d/.env && cd $d \
@@ -144,15 +171,18 @@ d=$(mktemp -d) && python3 $S/make_env.py <project> > $d/.env && cd $d \
   `utils/add-new-auth-keys.sh --update-env` in `$d`, set the six keys on Postgres and
   `PGRST_JWT_SECRET=${{Postgres.JWT_JWKS}}` on PostgREST and Storage, redeploy them; then all
   remote-capable suites pass.
-- Studio: `scripts/studio_crawl.mjs` (see its header) on every page; review screenshots as
+- Studio: `upstream/railway/studio_crawl.mjs` (see its header) on every page; review screenshots as
   contact sheets. Fresh template deploys are dual-stack, but prod's private network is
   IPv6-only, so also crawl **prod** after the merge.
 - Delete throwaway projects when done (`projectDelete`, see `test_deploy.mjs` header).
 
 ## 6. Ship
 
-1. Add a section to `UPSTREAM_SYNC.md` (what was ported, decisions, test results), open the
-   PR, and get the maintainer's go-ahead before merging.
+1. Add a section to `UPSTREAM_SYNC.md` (what was ported, decisions, test results), push
+   `automation/upstream-sync` and open the PR, or update the open one: title
+   `Upstream sync → <short target sha> (<release>)`, body with the ported commits, test
+   results, **Decisions for review**, and `Closes #<n>` for the open `upstream-drift` issue.
+   Get the maintainer's go-ahead before merging.
 2. After merge, `main` rebuilds services whose watched directories changed. Wait
    (`status.py --wait`), then `python3 $S/align_prod.py` (plan) → `--apply` to bring prod's
    variables/settings in line, and `redeploy.py` every service that was skipped: Postgres
