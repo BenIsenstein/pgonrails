@@ -259,6 +259,20 @@ const envKeys = (svc) => {
   const e = svc?.environment ?? {};
   return new Set(Array.isArray(e) ? e.map((x) => x.split("=")[0]) : Object.keys(e));
 };
+// Opt-in settings upstream ships commented out (`#SUPABASE_JWKS: ...`, uncommented by
+// utils/add-new-auth-keys.sh) are invisible to YAML, so read them from the text: every
+// `#KEY:` line (no space after `#`, unlike prose comments) inside the service's block.
+const commentedEnvKeys = (text, svc) => {
+  const keys = new Set();
+  let inSvc = false;
+  for (const line of (text ?? "").split("\n")) {
+    const top = line.match(/^ {2}([\w.-]+):/);
+    if (top) inSvc = top[1] === svc;
+    const m = inSvc && line.match(/^\s+#([A-Z][A-Z0-9_]*):/);
+    if (m) keys.add(m[1]);
+  }
+  return keys;
+};
 
 // [upstream compose file, upstream service, our compose file, our service, our Dockerfile dir]
 const COMPOSE = [
@@ -287,6 +301,8 @@ function satisfies(ours, upstream) {
 }
 const upCache = {};
 const ourCache = {};
+const upText = {};
+const ourText = {};
 for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
   const up = (upCache[upFile] ??= loadCompose(show(target, upFile)))[upSvc];
   const base = loadCompose(show(baseline, upFile))[upSvc];
@@ -298,6 +314,16 @@ for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
   const ourKeys = envKeys(mine);
   const allowed = allowlist[`${upFile}:${upSvc}`] ?? {};
   const missing = [...upKeys].filter((k) => !ourKeys.has(k) && !(k in allowed));
+  const ourCommented = commentedEnvKeys((ourText[ourFile] ??= ours(ourFile)), ourSvc);
+  const missingOptIn = [...commentedEnvKeys((upText[upFile] ??= show(target, upFile)), upSvc)].filter(
+    (k) => !ourKeys.has(k) && !ourCommented.has(k) && !(k in allowed)
+  );
+  if (missingOptIn.length) {
+    drift = true;
+    envLines.push(
+      `- \`${upFile}\` **${upSvc}** → ours \`${ourFile}\` **${ourSvc}**: missing commented-out (opt-in) ${missingOptIn.map((k) => `\`${k}\``).join(", ")}`
+    );
+  }
   const added = [...upKeys].filter((k) => !baseKeys.has(k));
   const removed = [...baseKeys].filter((k) => !upKeys.has(k));
   if (missing.length) {

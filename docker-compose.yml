@@ -532,7 +532,7 @@ services:
       SUPABASE_SECRET_KEYS: "{\"default\":\"${SUPABASE_SECRET_KEY:-}\"}"
 
       # TODO: Allow configuring VERIFY_JWT per function.
-      VERIFY_JWT: false
+      VERIFY_JWT: "${FUNCTIONS_VERIFY_JWT}"
 
   db:
     build: ./db
