@@ -25,7 +25,7 @@
     {
       "name": "agent-skills",
       "$comment": "Third-party agent skills pinned in skills-lock.json (installed copies are gitignored).",
-      "run": "npx -y skills install --frozen-lockfile -a opencode -y --no-telemetry",
+      "run": "CI=true npx -y skills install --frozen-lockfile -a opencode --no-telemetry",
       "inputs": [
         "skills-lock.json"
       ]
