@@ -269,15 +269,16 @@ const envKeys = (svc) => {
   const e = svc?.environment ?? {};
   return new Set(Array.isArray(e) ? e.map((x) => x.split("=")[0]) : Object.keys(e));
 };
-// Opt-in settings upstream ships commented out (`#SUPABASE_JWKS: ...`, uncommented by
-// utils/add-new-auth-keys.sh) are invisible to YAML, so read them from the text: every
-// `#KEY:` line (no space after `#`, unlike prose comments) inside the service's block.
+// Opt-in settings upstream ships commented out with no space after `#`
+// (`#SUPABASE_JWKS: ...`, uncommented by utils/add-new-auth-keys.sh) are invisible
+// to YAML, so read them from the text inside the service's block. Spaced comments
+// (`# KEY: ...`) are documentation examples, not drift-managed opt-in settings.
 const commentedEnvKeys = (text, svc) => {
   const keys = new Set();
   let inSvc = false;
   for (const line of (text ?? "").split("\n")) {
-    const top = line.match(/^ {2}([\w.-]+):/);
-    if (top) inSvc = top[1] === svc;
+    const serviceKey = line.match(/^ {2}([\w.-]+):/);
+    if (serviceKey) inSvc = serviceKey[1] === svc;
     const m = inSvc && line.match(/^\s+#([A-Z][A-Z0-9_]*):/);
     if (m) keys.add(m[1]);
   }

@@ -49,8 +49,8 @@ else
         exit 1
     fi
 
-    if ! docker info >/dev/null 2>&1; then
-        echo "Error: docker is installed but the daemon is not running."
+    if ! ${DOCKER:-docker} info >/dev/null; then
+        echo "Error: cannot connect to the Docker daemon."
         exit 1
     fi
 

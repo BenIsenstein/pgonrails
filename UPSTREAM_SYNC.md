@@ -407,8 +407,14 @@ Synced `docker/` from `d65dacdb74` (0.8.6) to `226c4aab90` (still 0.8.6).
   without the pg_net grant override.
 - Key scripts (`utils/add-new-auth-keys.sh`, `generate-keys.sh`,
   `rotate-new-api-keys.sh`) now refuse to run non-interactively without
-  `--update-env`, keep one `.env.old` backup per run, and use temp-file sed
-  replacements. `.gitignore` ignores the backup/temp files.
+  `--update-env`; `generate-keys.sh` keeps a single `.env.old` backup, while
+  `add-new-auth-keys.sh` and `rotate-new-api-keys.sh` copy `.env` to `.env.old`
+  once and use temp-file sed replacements. `rotate-new-api-keys.sh` also uses
+  `${DOCKER:-docker}` and reports daemon connection failures consistently.
+  `.gitignore` ignores the backup/temp files.
+- `setup.sh` (custom bootstrap script) picked up the failure guards for the
+  Docker Compose plugin install and partial project copy, and removes
+  `.env.old` after key generation instead of before it.
 - Phone sign-up defaults to off: `ENABLE_PHONE_SIGNUP=false`,
   `ENABLE_PHONE_AUTOCONFIRM=false` in `.env.example`, and the Railway template's
   `GOTRUE_EXTERNAL_PHONE_ENABLED` / `GOTRUE_SMS_AUTOCONFIRM` defaults become
@@ -416,14 +422,21 @@ Synced `docker/` from `d65dacdb74` (0.8.6) to `226c4aab90` (still 0.8.6).
 - `run.sh` adds `--remove-orphans` to start/stop/recreate.
 - New `tests/test-functions-codes.sh`, adapted to the repo root /
   `functions/functions`.
-- `upstream/drift.mjs` mirrors `privileges.sql`.
+- `upstream/drift.mjs` mirrors `privileges.sql` and also compares upstream's
+  commented-out `#KEY:` opt-in env markers (the lines the key scripts
+  uncomment). `upstream/allowlist.json` records the legacy S3 aliases
+  (`GLOBAL_S3_ENDPOINT`, `GLOBAL_S3_FORCE_PATH_STYLE`) that pgonrails sets as
+  `STORAGE_S3_*` instead.
+- Functions `VERIFY_JWT` is configurable through `FUNCTIONS_VERIFY_JWT`
+  (default `false`) instead of the hardcoded compose value, so the local test
+  procedure can exercise the Functions auth cases.
 
 ## Skipped (not used by pgonrails)
 
-- `update.sh`, `tests/test-update.sh`, `setup.sh`, `reset.sh` (ours is a custom
-  reset script that already runs compose down with `--remove-orphans` without
-  explicit `-f` files), `dev/data.sql`, `CONFIG.md` (synced by the
-  sync-config-reference cron). Upstream's commented
+- `update.sh`, `tests/test-update.sh`, `reset.sh` (ours is a custom reset script
+  that already runs compose down with `--remove-orphans` without explicit `-f`
+  files), `dev/data.sql`, `CONFIG.md` (synced by the sync-config-reference
+  cron). Upstream's commented
   `GOTRUE_EXTERNAL_GOOGLE_SKIP_NONCE_CHECK` compose line has no counterpart in
   our compose file.
 
@@ -434,6 +447,9 @@ Synced `docker/` from `d65dacdb74` (0.8.6) to `226c4aab90` (still 0.8.6).
 - Added the missing `SUPABASE_JWKS` uncomment line in
   `utils/add-new-auth-keys.sh` (upstream had it already) so the helper matches
   the commented line in our `docker-compose.yml`.
+- Made Functions `VERIFY_JWT` configurable via `FUNCTIONS_VERIFY_JWT` (default
+  remains `false`), rather than hardcoding it as upstream does, so the test
+  procedure can verify JWT-enforced error responses.
 
 ## Verified (local compose, keys generated with add-new-auth-keys.sh)
 
