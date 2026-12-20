@@ -6,10 +6,9 @@ description: Bring PG On Rails up to date with the Supabase team's self-hosting 
 # Sync PG On Rails with upstream self-hosted Supabase
 
 PG On Rails mirrors `supabase/supabase` `docker/`, restructured as one directory per service
-(each with a Dockerfile) and deployed to Railway from `railway/template.json`. The
-update-images automation only bumps `FROM` lines; everything else in a release (compose
-patterns, env vars, gateway routing, the functions main worker, init SQL, tests, utils) is
-ported by hand with this skill. Goal: functional and API-surface parity with a target
+(each with a Dockerfile) and deployed to Railway from `railway/template.json`. Everything
+upstream changes (image versions, compose patterns, env vars, gateway routing, the functions
+main worker, init SQL, tests, utils) is ported with this skill, by hand or unattended. Goal: functional and API-surface parity with a target
 upstream commit, not just a numbered release.
 
 The target usually arrives in the first message, from the pgonrails-cron-jobs
@@ -85,7 +84,7 @@ for c in <synced> <target>; do git checkout -q $c && mkdir -p /tmp/up-$c && cp -
 
 ## 2. Branch
 
-All upstream work, by hand or automated (this sync, the update-images cron), shares one
+All upstream work, by hand or unattended, shares one
 branch and PR: `automation/upstream-sync`. Never trust a local copy of it (a checkpointed
 sandbox or old clone may hold one the remote already deleted after a merge):
 
