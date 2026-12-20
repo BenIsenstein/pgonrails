@@ -31,6 +31,11 @@ const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith("--") ? [...acc, [a.slice(2), all[i + 1]]] : acc), [])
 );
 const WRITE = process.argv.includes("--write");
+// Exit 1 means drift; a crash must not look like it.
+process.on("uncaughtException", (e) => {
+  console.error(e);
+  process.exit(2);
+});
 if (!args.repo) {
   console.error("usage: node upstream/drift.mjs --repo <supabase clone> [--target <ref>] [--write]");
   process.exit(2);
