@@ -42,7 +42,14 @@ main() {
 This is an unattended run in a Railway Sandbox: follow the upstream-sync skill's
 \"Unattended runs\" section. Already done for you: step 1's upstream clone is at
 /tmp/supabase.git (fetched), and step 2 (you are on automation/upstream-sync, based on
-$base). The open upstream-drift issue is #${issue:-none}." || status=$?
+$base). The open upstream-drift issue is #${issue:-none}.
+
+After all functional verifications pass, call the skill tool with 'code-review'. Make any
+significant recommended changes that came from code review. For the review, the fixed point
+is origin/main and the spec is upstream's change set: in /tmp/supabase.git, git log and
+git diff <commit in origin/main's upstream/synced.json>..$target -- docker. There is no
+issue tracker setup; don't ask for one. Write the PR body last, after the review,
+describing only changes that appear in git diff origin/main...HEAD." || status=$?
 
   echo "$status" >/root/run.status
   report "$status" "$target" "$issue"

@@ -23,6 +23,14 @@
       "inputs": []
     },
     {
+      "name": "agent-skills",
+      "$comment": "Third-party agent skills pinned in skills-lock.json (installed copies are gitignored).",
+      "run": "npx -y skills install --frozen-lockfile -a opencode -y --no-telemetry",
+      "inputs": [
+        "skills-lock.json"
+      ]
+    },
+    {
       "name": "upstream-deps",
       "run": "cd upstream && bun install --frozen-lockfile",
       "inputs": [
