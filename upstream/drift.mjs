@@ -67,9 +67,14 @@ const targetRef =
   git("tag", "-l", "self-hosted/v*", "--sort=-v:refname").split("\n").filter(Boolean)[0];
 const baseline = rev(synced.commit ?? `self-hosted/v${synced.release}`);
 const target = rev(targetRef);
-const targetRelease = git("describe", "--tags", "--abbrev=0", "--match", "self-hosted/v*", target)
-  .trim()
-  .replace("self-hosted/v", "");
+// The newest release the target contains. A shallow clone (the cron fetches only the range)
+// may not reach back to any release tag; fall back to the synced release.
+let targetRelease = synced.release;
+try {
+  targetRelease = git("describe", "--tags", "--abbrev=0", "--match", "self-hosted/v*", target)
+    .trim()
+    .replace("self-hosted/v", "");
+} catch {}
 let isAncestor = true;
 try {
   git("merge-base", "--is-ancestor", baseline, target);
