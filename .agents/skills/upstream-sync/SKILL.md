@@ -137,17 +137,18 @@ Run in an isolated worktree: compose bind-mounts `./volumes` (real local DB data
 
 ```sh
 git worktree add /tmp/wt HEAD && cd /tmp/wt
-cp .env.example .env && sed -i 's/^KONG_PORT=.*/KONG_PORT=8100/' .env && echo REGION=default-region >> .env
+cp .env.example .env && echo REGION=default-region >> .env
+sed -i 's/^KONG_PORT=.*/KONG_PORT=8100/; s/^FUNCTIONS_VERIFY_JWT=.*/FUNCTIONS_VERIFY_JWT=true/' .env  # exercise JWT checks in Functions
 sh utils/add-new-auth-keys.sh --update-env      # opaque + asymmetric keys, uncomments JWKS lines
 COMPOSE_PROJECT_NAME=pgsync docker compose up -d --build
 export COMPOSE_PROJECT_NAME=pgsync PATH=<dir with an `aws` shim: exec uvx -q --from awscli aws "$@">:$PATH
 # Realtime reports unhealthy for its first ~30s (so `up --wait` fails); wait it out.
 for i in $(seq 60); do docker compose ps --format '{{.Health}}' | grep -qE 'starting|unhealthy' || break; sleep 5; done
-for t in test-self-hosted test-auth-keys test-s3 test-functions-cors test-response-sandbox test-container-logs; do
+for t in test-self-hosted test-auth-keys test-s3 test-functions-cors test-response-sandbox test-container-logs test-functions-codes; do
   sh tests/$t.sh http://localhost:8100 | grep -E 'FAIL|Results'; done
 ```
 
-All suites must pass (last sync: 48, 62, 18, 12, 43, 15). Tear down:
+All suites must pass (last sync: 57, 63, 18, 12, 43, 15, 135 with no skips). Tear down:
 `docker compose down -v`, then remove root-owned DB files with
 `docker run --rm -v /tmp/wt:/w alpine rm -rf /w/volumes` before `git worktree remove --force`.
 

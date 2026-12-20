@@ -201,7 +201,7 @@ const MIRRORS = [
   ["caddy/Caddyfile", "volumes/proxy/caddy/Caddyfile", identity],
   ["functions/functions/deno.jsonc", "volumes/functions/deno.jsonc", identity],
   ["functions/functions/hello/index.ts", "volumes/functions/hello/index.ts", identity],
-  ...["jwt", "logs", "realtime", "_supabase", "webhooks"].map((f) => [`db/scripts/${f}.sql`, `volumes/db/${f}.sql`, identity]),
+  ...["jwt", "logs", "realtime", "_supabase", "webhooks", "privileges"].map((f) => [`db/scripts/${f}.sql`, `volumes/db/${f}.sql`, identity]),
   ["db/scripts/roles.sql", "volumes/db/roles.sql", rolesTransform],
   // The main worker directory is mirrored file by file (see below).
 ];
@@ -269,6 +269,21 @@ const envKeys = (svc) => {
   const e = svc?.environment ?? {};
   return new Set(Array.isArray(e) ? e.map((x) => x.split("=")[0]) : Object.keys(e));
 };
+// Opt-in settings upstream ships commented out with no space after `#`
+// (`#SUPABASE_JWKS: ...`, uncommented by utils/add-new-auth-keys.sh) are invisible
+// to YAML, so read them from the text inside the service's block. Spaced comments
+// (`# KEY: ...`) are documentation examples, not drift-managed opt-in settings.
+const commentedEnvKeys = (text, svc) => {
+  const keys = new Set();
+  let inSvc = false;
+  for (const line of (text ?? "").split("\n")) {
+    const serviceKey = line.match(/^ {2}([\w.-]+):/);
+    if (serviceKey) inSvc = serviceKey[1] === svc;
+    const m = inSvc && line.match(/^\s+#([A-Z][A-Z0-9_]*):/);
+    if (m) keys.add(m[1]);
+  }
+  return keys;
+};
 
 // [upstream compose file, upstream service, our compose file, our service, our Dockerfile dir]
 const COMPOSE = [
@@ -297,6 +312,8 @@ function satisfies(ours, upstream) {
 }
 const upCache = {};
 const ourCache = {};
+const upText = {};
+const ourText = {};
 for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
   const up = (upCache[upFile] ??= loadCompose(show(target, upFile)))[upSvc];
   const base = loadCompose(show(baseline, upFile))[upSvc];
@@ -308,6 +325,16 @@ for (const [upFile, upSvc, ourFile, ourSvc, dir] of COMPOSE) {
   const ourKeys = envKeys(mine);
   const allowed = allowlist[`${upFile}:${upSvc}`] ?? {};
   const missing = [...upKeys].filter((k) => !ourKeys.has(k) && !(k in allowed));
+  const ourCommented = commentedEnvKeys((ourText[ourFile] ??= ours(ourFile)), ourSvc);
+  const missingOptIn = [...commentedEnvKeys((upText[upFile] ??= show(target, upFile)), upSvc)].filter(
+    (k) => !ourKeys.has(k) && !ourCommented.has(k) && !(k in allowed)
+  );
+  if (missingOptIn.length) {
+    drift = true;
+    envLines.push(
+      `- \`${upFile}\` **${upSvc}** → ours \`${ourFile}\` **${ourSvc}**: missing commented-out (opt-in) ${missingOptIn.map((k) => `\`${k}\``).join(", ")}`
+    );
+  }
   const added = [...upKeys].filter((k) => !baseKeys.has(k));
   const removed = [...baseKeys].filter((k) => !upKeys.has(k));
   if (missing.length) {

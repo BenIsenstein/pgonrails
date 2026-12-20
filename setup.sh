@@ -159,7 +159,8 @@ install_docker() {
             $SUDO mkdir -p /usr/local/lib/docker/cli-plugins && \
             $SUDO curl -fsSL "https://github.com/docker/compose/releases/latest/download/docker-compose-linux-$(uname -m)" \
                        -o /usr/local/lib/docker/cli-plugins/docker-compose && \
-            $SUDO chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
+            $SUDO chmod +x /usr/local/lib/docker/cli-plugins/docker-compose || \
+                die "Could not install the Docker Compose plugin."
         else
             repo_distro="centos"
             case "$OS_ID" in
@@ -266,7 +267,11 @@ fi
 
 log "Creating project at $target"
 mkdir -p "$target"
-cp -rf "$SRC_DIR/." "$target/"
+if ! cp -rf "$SRC_DIR/." "$target/"; then
+    # Remove the partial copy so a re-run does not stop at "already exists".
+    rm -rf "$target"
+    die "Could not copy the project files to $target"
+fi
 if [ -f "$target/.env.example" ] && [ ! -f "$target/.env" ]; then
     cp "$target/.env.example" "$target/.env"
 fi
@@ -316,13 +321,13 @@ sed -i.old \
     -e "s|^PROXY_DOMAIN=.*$|PROXY_DOMAIN=${proxy_domain}|" \
     -e "s|^CERTBOT_EMAIL=.*$|CERTBOT_EMAIL=${certbot_email}|" \
     .env
-rm -f .env.old
 
 log "Generating secrets and legacy API keys"
 sh utils/generate-keys.sh --update-env
 
 log "Generating asymmetric key pair and opaque API keys"
 sh utils/add-new-auth-keys.sh --update-env
+rm -f .env.old
 
 log "Pulling Docker images"
 docker compose pull || warn "docker compose pull failed; you can retry later."
