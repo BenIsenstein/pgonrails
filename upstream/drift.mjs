@@ -31,6 +31,11 @@ const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith("--") ? [...acc, [a.slice(2), all[i + 1]]] : acc), [])
 );
 const WRITE = process.argv.includes("--write");
+// Exit 1 means drift; a crash must not look like it.
+process.on("uncaughtException", (e) => {
+  console.error(e);
+  process.exit(2);
+});
 if (!args.repo) {
   console.error("usage: node upstream/drift.mjs --repo <supabase clone> [--target <ref>] [--write]");
   process.exit(2);
@@ -67,9 +72,14 @@ const targetRef =
   git("tag", "-l", "self-hosted/v*", "--sort=-v:refname").split("\n").filter(Boolean)[0];
 const baseline = rev(synced.commit ?? `self-hosted/v${synced.release}`);
 const target = rev(targetRef);
-const targetRelease = git("describe", "--tags", "--abbrev=0", "--match", "self-hosted/v*", target)
-  .trim()
-  .replace("self-hosted/v", "");
+// The newest release the target contains. A shallow clone (the cron fetches only the range)
+// may not reach back to any release tag; fall back to the synced release.
+let targetRelease = synced.release;
+try {
+  targetRelease = git("describe", "--tags", "--abbrev=0", "--match", "self-hosted/v*", target)
+    .trim()
+    .replace("self-hosted/v", "");
+} catch {}
 let isAncestor = true;
 try {
   git("merge-base", "--is-ancestor", baseline, target);
