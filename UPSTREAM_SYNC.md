@@ -439,6 +439,6 @@ Synced `docker/` from `d65dacdb74` (0.8.6) to `226c4aab90` (still 0.8.6).
 
 test-self-hosted 57/57, test-auth-keys 63/63, test-s3 18/18,
 test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs
-15/15, test-functions-codes 80/80 passed (5 auth cases skipped, VERIFY_JWT
-disabled). `node railway/template.mjs check` and
+15/15, test-functions-codes 135/135 passed with no skips (VERIFY_JWT enabled).
+`node railway/template.mjs check` and
 `docker compose --env-file .env.example config -q` pass.
