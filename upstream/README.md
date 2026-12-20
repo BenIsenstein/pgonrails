@@ -49,7 +49,8 @@ procedure.
   - `build-checkpoint.mjs`: from scratch on Railway's current base image, verified before it
     replaces the checkpoint. Monthly cron; by hand after changing first-time setup.
   - `run.sh <sha>` checks out `automation/upstream-sync` from the remote (or `main`), runs
-    OpenCode with the skill, and reports on the open `upstream-drift` issue.
+    OpenCode with the skill (then the `code-review` skill, pinned in the root
+    `skills-lock.json`), and reports on the open `upstream-drift` issue.
   - `sandbox.mjs`: checkpoint name, size, auth, save-with-retry; shared with the cron.
 
 ## Automation
