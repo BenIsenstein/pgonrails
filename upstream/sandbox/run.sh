@@ -7,7 +7,9 @@
 #
 # Env: GH_TOKEN (pgonrails contents/PRs/issues), OPENCODE_API_KEY, optional
 # UPSTREAM_SYNC_MODEL. Writes the full log to /root/run.log and the exit code to
-# /root/run.status (the cron reads both when it reaps a run that never reported).
+# /root/run.status (the cron reads both when it reaps a run that never reported). On exit it
+# stops everything the run started (teardown), so the sandbox goes idle and Railway destroys
+# it after its destroyAfterIdleMinutes.
 #
 # Wrapped in main() so bash parses the whole script before git checkout can rewrite it.
 main() {
@@ -18,6 +20,7 @@ main() {
   rm -f /root/run.status
   : >"$log"
   exec > >(tee -a "$log") 2>&1
+  trap teardown EXIT
 
   cd /root/pgonrails
   gh auth setup-git
@@ -56,6 +59,21 @@ describing only changes that appear in git diff origin/main...HEAD." || status=$
   echo "$status" >/root/run.status
   report "$status" "$target" "$issue"
   return "$status"
+}
+
+# Remove every container (whatever compose project the agent used), then kill what the run
+# left running: once opencode exits, its leftovers are orphaned to PID 1. Nothing else in the
+# sandbox is PID 1's child (Docker and the exec and console shells hang off PID 0); this
+# script is spared in case it ever is.
+teardown() {
+  docker ps -aq | xargs -r docker rm -f >/dev/null 2>&1
+  local i pids
+  for i in 1 2 3 4 5; do
+    pids=$(pgrep -P 1 | grep -vx "$$") || break
+    kill -KILL $pids 2>/dev/null
+    sleep 1
+  done
+  echo "teardown: $(docker ps -q | wc -l) containers, $(pgrep -P 1 | grep -cvx "$$") orphaned processes left"
 }
 
 report() {

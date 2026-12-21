@@ -38,8 +38,9 @@ export async function saveCheckpoint(sbx, name = CHECKPOINT) {
 }
 
 // Boot from the checkpoint, refresh it (update-deps.sh), save it back, and return the live
-// sandbox for the caller to use or destroy.
-export async function refreshedSandbox({ auth = railwayAuth(), env = {}, destroyAfterIdleMinutes = 30 } = {}) {
+// sandbox for the caller to use or destroy. A running exec, detached or not, counts as
+// activity, so the idle countdown only starts once run.sh exits (it tears everything down).
+export async function refreshedSandbox({ auth = railwayAuth(), env = {}, destroyAfterIdleMinutes = 5 } = {}) {
   const sbx = await Sandbox.create(CHECKPOINT, { ...auth, resources: RESOURCES, destroyAfterIdleMinutes, env: sandboxEnv(env) });
   console.log(`sandbox ${sbx.id} (from ${CHECKPOINT})`);
   try {
