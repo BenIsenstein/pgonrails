@@ -36,7 +36,9 @@ main() {
   issue=$(gh issue list --label upstream-drift --state open --json number -q '.[0].number')
 
   local status=0
-  opencode run --auto --archived --title "upstream sync ${target:0:10}" --model "$model" \
+  # </dev/null: opencode run reads a non-TTY stdin to EOF before starting, and a detached
+  # sandbox exec holds stdin open forever.
+  opencode run --auto --archived --title "upstream sync ${target:0:10}" --model "$model" </dev/null \
     "Sync pgonrails with upstream supabase. New target commit: $target
 
 This is an unattended run in a Railway Sandbox: follow the upstream-sync skill's
