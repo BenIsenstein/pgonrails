@@ -1,4 +1,4 @@
-FROM supabase/gotrue:v2.199.0
+FROM supabase/gotrue:v2.200.0
 
 # Copy email templates into the container
 COPY ./templates /home/mailer/templates

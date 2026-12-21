@@ -1,4 +1,4 @@
-FROM supabase/studio:2026.11.30-sha-2135b29
+FROM supabase/studio:2026.12.21-sha-0ceff90
 
 COPY ./snippets /app/snippets
 

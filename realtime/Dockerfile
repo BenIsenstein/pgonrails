@@ -1,4 +1,4 @@
-FROM supabase/realtime:v2.177.1
+FROM supabase/realtime:v2.190.20
 
 # Generates an ephemeral Erlang cookie when RELEASE_COOKIE is unset, then chains to
 # the image's own entrypoint (tini + /app/run.sh).
