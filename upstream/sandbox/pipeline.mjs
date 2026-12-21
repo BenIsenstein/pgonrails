@@ -28,16 +28,21 @@ for (const step of steps) {
     continue;
   }
   const script = [step.run].flat().join("\n");
-  console.log(`--- ${step.name}`);
+  const tries = 1 + (step.retries ?? 0);
   const t0 = performance.now();
-  const { status } = spawnSync("bash", ["-euo", "pipefail", "-c", script], { stdio: "inherit" });
+  let status, i;
+  for (i = 1; i <= tries && status !== 0; i++) {
+    console.log(`--- ${step.name}${i > 1 ? ` (retry ${i - 1}/${tries - 1})` : ""}`);
+    ({ status } = spawnSync("bash", ["-euo", "pipefail", "-c", script], { stdio: "inherit" }));
+  }
+  const attempts = i - 1;
   const secs = `${((performance.now() - t0) / 1000).toFixed(1)}s`;
   if (status !== 0) {
-    rows.push([step.name, `FAILED (exit ${status})`, secs]);
+    rows.push([step.name, `FAILED (exit ${status})${attempts > 1 ? ` x${attempts}` : ""}`, secs]);
     failed = true;
     break;
   }
-  rows.push([step.name, "ran", secs]);
+  rows.push([step.name, attempts > 1 ? `ran (${attempts} tries)` : "ran", secs]);
   if (hash) {
     state[step.name] = hash;
     writeFileSync(STATE, JSON.stringify(state, null, 2));
@@ -45,6 +50,7 @@ for (const step of steps) {
 }
 
 const w = Math.max(...rows.map((r) => r[0].length));
+const rw = Math.max(16, ...rows.map((r) => r[1].length));
 console.log(`\npipeline (pgonrails ${execFileSync("git", ["rev-parse", "--short", "HEAD"]).toString().trim()}):`);
-for (const [name, result, secs] of rows) console.log(`  ${name.padEnd(w)}  ${result.padEnd(16)} ${secs}`);
+for (const [name, result, secs] of rows) console.log(`  ${name.padEnd(w)}  ${result.padEnd(rw)} ${secs}`);
 process.exit(failed ? 1 : 0);

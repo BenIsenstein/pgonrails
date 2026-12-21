@@ -1,5 +1,5 @@
 {
-  "$comment": "Steps update-deps.sh runs after fetching, in order, from the pgonrails repo root (bash -euo pipefail). Each step with `inputs` is skipped while its own definition and those paths (git pathspecs at HEAD) are unchanged since its last success; `inputs: []` therefore reruns only when the step itself changes. A step without `inputs` always runs. State: /root/.pipeline-state.json; `--force` runs every step.",
+  "$comment": "Steps update-deps.sh runs after fetching, in order, from the pgonrails repo root (bash -euo pipefail). Each step with `inputs` is skipped while its own definition and those paths (git pathspecs at HEAD) are unchanged since its last success; `inputs: []` therefore reruns only when the step itself changes. A step without `inputs` always runs. `retries: n` reruns a failing step up to n more times, right away. State: /root/.pipeline-state.json; `--force` runs every step.",
   "steps": [
     {
       "name": "drop-local-automation-branch",
@@ -49,7 +49,9 @@
     },
     {
       "name": "compose-build",
+      "$comment": "retries: parallel builds on the containerd image store now and then fail with \"failed to prepare extraction snapshot … parent snapshot … does not exist\" (cron run 2026-12-21); an immediate rerun succeeds.",
       "run": "docker compose --env-file .env.example build -q",
+      "retries": 1,
       "inputs": [
         ".env.example",
         "docker-compose.yml",
