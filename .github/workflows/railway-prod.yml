@@ -1,0 +1,79 @@
+name: Railway prod
+
+# Keeps the PG On Rails example project's prod environment in line with railway/template.json
+# (upstream/railway/align_prod.py): variables (including deleting ones the template dropped),
+# deploy settings and images, then redeploys the services that changed, Postgres first.
+# Pull requests that change the template get the plan in the job summary.
+#
+# A variable the template generates with secret() that prod lacks fails the run: set it in
+# prod by hand, then re-run.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - railway/template.json
+      - upstream/railway/align_prod.py
+      - upstream/railway/_railway.py
+  pull_request:
+    paths:
+      - railway/template.json
+      - upstream/railway/align_prod.py
+      - upstream/railway/_railway.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railway-prod-${{ github.event_name == 'pull_request' && github.ref || 'apply' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+  PYTHONUNBUFFERED: "1"
+
+defaults:
+  run:
+    shell: bash # -eo pipefail, so `| tee` keeps the script's exit code
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Plan
+        run: |
+          {
+            echo '### Prod changes after merge'
+            echo '```'
+            python3 upstream/railway/align_prod.py
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  apply:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      # The same push may rebuild services whose directories changed; let those finish
+      # before changing their variables and redeploying.
+      - name: Wait for in-flight deploys
+        run: python3 upstream/railway/status.py --wait
+
+      - name: Apply and redeploy
+        run: python3 upstream/railway/align_prod.py --apply --redeploy 2>&1 | tee align.log
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '### Prod alignment'
+            echo '```'
+            cat align.log 2>/dev/null || echo "no output"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

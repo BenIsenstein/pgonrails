@@ -1,6 +1,6 @@
 """Shared helpers for the upstream-sync scripts: Railway GraphQL with RAILWAY_API_TOKEN
 (environment, else the repo's .env)."""
-import json, os, pathlib, re, urllib.error, urllib.request
+import json, os, pathlib, re, time, urllib.error, urllib.request
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 PROD_PROJECT = "cd22524a-2d8b-4ec7-8ea5-bedb4df89632"
@@ -42,6 +42,27 @@ def project(project_id, env_id=None):
     envs = p["environments"]["edges"]
     env = env_id or envs[0]["node"]["id"]
     return env, {e["node"]["name"]: e["node"]["id"] for e in p["services"]["edges"]}
+
+
+PENDING = {"BUILDING", "DEPLOYING", "INITIALIZING", "QUEUED", "WAITING"}
+
+
+def deploy(service_id, env_id):
+    """Deploy a service from its latest commit (or image) with current variables; returns the deployment id."""
+    return gql("mutation($s:String!,$e:String!){ serviceInstanceDeployV2(serviceId:$s, environmentId:$e) }",
+               {"s": service_id, "e": env_id})["serviceInstanceDeployV2"]
+
+
+def wait_deployments(ids, timeout=1800):
+    """Poll until none of the deployments is pending; returns {id: final status}."""
+    deadline = time.time() + timeout
+    while True:
+        st = {i: gql("query($i:String!){ deployment(id:$i){ status } }", {"i": i})["deployment"]["status"] for i in ids}
+        if not any(s in PENDING for s in st.values()):
+            return st
+        if time.time() > deadline:
+            raise SystemExit(f"deployments still pending after {timeout}s: {st}")
+        time.sleep(15)
 
 
 def variables(project_id, env_id, service_id, unrendered=False):

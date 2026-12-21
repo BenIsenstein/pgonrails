@@ -50,10 +50,11 @@ merge, never touch prod.
   gateway port). Document any new divergence in `upstream/allowlist.json` with its reason.
 - **Railway template:** one owner per shared value, everything else references it (Railway
   templates can't hold shared variables). Never regenerate it from a project
-  (`templateGenerate` drops every literal). Edit `railway/template.json`, run
-  `node railway/template.mjs check`, push with `node railway/template.mjs push`.
+  (`templateGenerate` drops every literal). Edit `railway/template.json` and run
+  `node railway/template.mjs check`; merging to `main` publishes it (`railway-template.yml`).
 - **Prod changes go through a PR merged to `main`** (`main` requires a PR; admin-merge with
-  `gh pr merge --admin` when the maintainer asks). Ask before merging or redeploying prod.
+  `gh pr merge --admin` when the maintainer asks). Merging a `railway/template.json` change
+  also changes prod (`railway-prod.yml`, see step 6). Ask before merging or redeploying prod.
 
 ## 1. Get upstream and the drift report
 
@@ -183,13 +184,20 @@ d=$(mktemp -d) && python3 $S/make_env.py <project> > $d/.env && cd $d \
    `Upstream sync → <short target sha> (<release>)`, body with the ported commits, test
    results, **Decisions for review**, and `Closes #<n>` for the open `upstream-drift` issue.
    Get the maintainer's go-ahead before merging.
-2. After merge, `main` rebuilds services whose watched directories changed. Wait
-   (`status.py --wait`), then `python3 $S/align_prod.py` (plan) → `--apply` to bring prod's
-   variables/settings in line, and `redeploy.py` every service that was skipped: Postgres
-   alone first (brief connection drop; Auth may 500 once on a stale pooled connection),
-   then the rest.
-3. `node railway/template.mjs push` (published template), `python3 $S/e2e.py` and the suites
-   against prod (`make_env.py` defaults to prod).
+   The PR's `Railway template` and `Railway prod` checks show, in their job summaries, the
+   published-template diff and the prod changes merging will make; mention anything
+   surprising in **Decisions for review**.
+2. After merge, `main` rebuilds services whose watched directories changed, and two GitHub
+   workflows take it from there when `railway/template.json` changed: `railway-template.yml`
+   publishes the template, and `railway-prod.yml` waits for those builds, then runs
+   `align_prod.py --apply --redeploy`: prod's variables, settings and images, then a
+   redeploy of the services that changed, Postgres alone first (brief connection drop;
+   Auth may 500 once on a stale pooled connection). Check both runs succeeded
+   (`gh run list --workflow railway-prod.yml`). If prod lacks a new `secret()` variable, the
+   run fails by design: set it in prod, then `gh run rerun`. By hand, the same steps are
+   `status.py --wait`, `python3 $S/align_prod.py` (plan) → `--apply --redeploy`, and
+   `node railway/template.mjs push`.
+3. `python3 $S/e2e.py` and the suites against prod (`make_env.py` defaults to prod).
 4. The upstream-drift cron closes its issue on its next run once `main` is clean.
 
 ## Gotchas

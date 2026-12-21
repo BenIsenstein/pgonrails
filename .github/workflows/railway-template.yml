@@ -1,0 +1,54 @@
+name: Railway template
+
+# Publishes railway/template.json to the "PG On Rails" Railway template when it changes on
+# main (node railway/template.mjs push). Pull requests that change it get the validation
+# and the diff against the published template in the job summary.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - railway/template.json
+      - railway/template.mjs
+  pull_request:
+    paths:
+      - railway/template.json
+      - railway/template.mjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: railway-template-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  RAILWAY_API_TOKEN: ${{ secrets.RAILWAY_API_TOKEN }}
+
+jobs:
+  template:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+
+      - run: node railway/template.mjs check
+
+      # Fork PRs get no secrets; they only get the check above.
+      - name: Diff with the published template
+        if: env.RAILWAY_API_TOKEN != ''
+        run: |
+          {
+            echo '### `railway/template.json` vs the published template'
+            echo '```diff'
+            node railway/template.mjs diff
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish
+        if: github.event_name != 'pull_request'
+        run: node railway/template.mjs push

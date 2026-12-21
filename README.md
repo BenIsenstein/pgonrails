@@ -108,6 +108,13 @@ node railway/template.mjs diff    # compare with the published template (needs R
 node railway/template.mjs push    # replace the published template's configuration
 ```
 
+Merging to `main` does this for you. When `railway/template.json` changes, two GitHub workflows run with the `RAILWAY_API_TOKEN` repo secret:
+
+- [`railway-template.yml`](.github/workflows/railway-template.yml) publishes it (`template.mjs push`).
+- [`railway-prod.yml`](.github/workflows/railway-prod.yml) brings the example project's prod environment in line with it (`upstream/railway/align_prod.py --apply --redeploy`). It sets and deletes variables, updates deploy settings and images, and redeploys the services that changed, Postgres first. A `secret()` variable that prod doesn't have yet fails the run; set it in prod by hand and re-run.
+
+On a pull request that changes the template, both workflows post a preview to the job summary: the diff against the published template, and the prod changes merging would make.
+
 Don't regenerate the template from a project: Railway's "Generate Template from Project" drops every literal value, including ports and `secret()` generators.
 
 Railway templates can't carry shared variables, so each value used by more than one service has a single owner and everything else references it:

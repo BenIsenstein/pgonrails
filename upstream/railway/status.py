@@ -2,12 +2,11 @@
 """Latest deployment per service.  status.py [project] [env] [--wait]
 Defaults to prod. --wait polls until nothing is building/deploying."""
 import sys, time
-from _railway import gql, PROD_PROJECT, PROD_ENV
+from _railway import gql, PENDING, PROD_PROJECT, PROD_ENV
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 P = args[0] if args else PROD_PROJECT
 E = args[1] if len(args) > 1 else (PROD_ENV if P == PROD_PROJECT else None)
-PENDING = {"BUILDING", "DEPLOYING", "INITIALIZING", "QUEUED", "WAITING"}
 
 
 def latest():
