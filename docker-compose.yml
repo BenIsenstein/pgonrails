@@ -440,9 +440,9 @@ services:
   rustfs:
     build: ./rustfs
     restart: unless-stopped
-    ports:
-      - ${S3_PORT}:${S3_PORT}
-      - ${S3_CONSOLE_PORT}:${S3_CONSOLE_PORT}
+    # No published ports, as upstream: Storage and imgproxy reach RustFS on the compose
+    # network, and its admin key would be the only thing guarding a published port.
+    # tests/docker-compose.rustfs.test.yml publishes the S3 API for test-s3-backend.sh.
     volumes:
       # Named volume (not a host bind mount): the image runs as a non-root
       # uid (10001) that doesn't match the host user, so Docker needs to

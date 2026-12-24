@@ -98,6 +98,18 @@ For the hackers. Configure every aspect of your Supabase application and version
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/pg-on-rails?referralCode=benisenstein&utm_medium=integration&utm_source=template&utm_campaign=generic)
 
+### Direct access to RustFS (opt-in)
+
+`RustFS`, the S3 backend behind Storage, is private by default, on Railway and in docker compose alike. For S3 clients, use Storage's S3 endpoint at `<SUPABASE_PUBLIC_URL>/storage/v1/s3`: it goes through Storage, so access rules apply and Studio sees every object.
+
+To reach RustFS itself (backups, migrations, raw S3 tooling), open the `RustFS` service → Settings → Networking → **Generate Domain** and target port `9000`. Keep in mind:
+
+- Only RustFS's admin key (`S3_ID` / `S3_SECRET` on the `RustFS` service) gets in; anonymous requests are refused. That key is also the one Storage uses, and it can read, change and delete everything, bypassing Storage's access rules.
+- Objects written or deleted directly in RustFS don't update Storage's records, so Studio and the Storage API won't match the bucket.
+- Use a domain (HTTPS, with TLS at Railway's edge), not a TCP proxy, which would carry S3 traffic unencrypted. Don't expose the console port (`9001`).
+
+Locally, `tests/docker-compose.rustfs.test.yml` publishes the S3 API on port 9100 for `tests/test-s3-backend.sh`.
+
 ### Maintaining the template
 
 The published template's configuration lives in [`railway/template.json`](railway/template.json). Edit that file, then:
