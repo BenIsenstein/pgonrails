@@ -453,6 +453,11 @@
           "defaultValue": "postgres://supabase_auth_admin:${{Postgres.DB_AUTH_PASSWORD}}@${{Postgres.RAILWAY_PRIVATE_DOMAIN}}:${{Postgres.PORT}}/${{Postgres.DB_NAME}}",
           "description": "Postgres connection string."
         },
+        "GOTRUE_DB_CONN_MAX_IDLE_TIME": {
+          "isOptional": false,
+          "defaultValue": "1s",
+          "description": "Maximum time a database connection may sit idle before being closed (Go duration). Closes connections Postgres dropped so Auth doesn't fail requests after a database restart."
+        },
         "GOTRUE_DB_DRIVER": {
           "isOptional": false,
           "defaultValue": "postgres",

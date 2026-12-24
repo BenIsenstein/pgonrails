@@ -1,1 +1,1 @@
-FROM supabase/storage-api:v1.98.7
+FROM supabase/storage-api:v1.112.8

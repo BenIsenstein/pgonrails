@@ -171,6 +171,8 @@ services:
       # Without an idle pool size, Auth opens a new database connection for every query
       GOTRUE_DB_MAX_POOL_SIZE: 10
       GOTRUE_DB_MAX_IDLE_POOL_SIZE: 10
+      # Close idle connections after 1s: Auth doesn't detect connections that Postgres closed
+      GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s
 
       API_EXTERNAL_URL: http://localhost:${KONG_PORT}/auth/v1
       GOTRUE_SITE_URL: http://localhost:${SITE_PORT}
@@ -438,9 +440,9 @@ services:
   rustfs:
     build: ./rustfs
     restart: unless-stopped
-    ports:
-      - ${S3_PORT}:${S3_PORT}
-      - ${S3_CONSOLE_PORT}:${S3_CONSOLE_PORT}
+    # No published ports, as upstream: Storage and imgproxy reach RustFS on the compose
+    # network, and its admin key would be the only thing guarding a published port.
+    # tests/docker-compose.rustfs.test.yml publishes the S3 API for test-s3-backend.sh.
     volumes:
       # Named volume (not a host bind mount): the image runs as a non-root
       # uid (10001) that doesn't match the host user, so Docker needs to

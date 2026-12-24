@@ -1,4 +1,4 @@
-FROM supabase/edge-runtime:v1.79.2
+FROM supabase/edge-runtime:v1.82.0
 
 COPY ./functions /home/deno/functions
 

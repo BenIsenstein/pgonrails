@@ -458,3 +458,44 @@ test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs
 15/15, test-functions-codes 135/135 passed with no skips (VERIFY_JWT enabled).
 `node railway/template.mjs check` and
 `docker compose --env-file .env.example config -q` pass.
+
+# Upstream Sync: 0.8.6 → 9a003b4ac0 (0.8.7) (2026-12-21)
+
+Synced `docker/` from `226c4aab90` (0.8.6) to `9a003b4ac0` (0.8.7).
+
+## Ported
+
+- Image bumps: Studio `2026.12.21-sha-0ceff90`, Auth `v2.200.0`,
+  Realtime `v2.190.20`, Storage `v1.112.8`, Postgres Meta `v1.1.1`,
+  Edge Runtime `v1.82.0`, and PgBouncer `v1.26.2-p0` (includes security
+  fixes; Edge Runtime 1.82 drops the ONNX backend and `caches` global;
+  Storage re-enables RLS on its own tables).
+- Auth closes idle DB connections after 1s: `GOTRUE_DB_CONN_MAX_IDLE_TIME: 1s`
+  in `docker-compose.yml` and the Railway template's Auth variable.
+- Functions main worker mirrored from upstream `volumes/functions/main/index.ts`:
+  maps the runtime's new `WorkerUnavailable` (`503`), `WorkerReclaimed`
+  (`503`), and `WorkerRequestCancelled` (`503`) errors and uses
+  `WorkerResourceExhausted` with a `WorkerRequestCancelled` fallback.
+
+## Skipped (not used by pgonrails)
+
+- Supavisor `2.10.6` (pgonrails uses PgBouncer, bumped above),
+  `docker-compose.nginx.yml` nginx-certbot `6.2.0-nginx1.31.11` (nginx
+  override not used), `CONFIG.md` (synced by the sync-config-reference cron),
+  `CHANGELOG.md`, `upgrades.json`, `versions.md` (upstream docs/updater files).
+
+## Decisions for review
+
+- Untouched/not applicable upstream service bumps (Supavisor, nginx-certbot)
+  were skipped because pgonrails has no matching service or override file.
+- Added `GOTRUE_DB_CONN_MAX_IDLE_TIME` to the Railway template with upstream's
+  `1s` default; existing deployments without the variable keep the image's
+  default (`0`) until the template variables are aligned.
+
+## Verified (local compose, keys generated with add-new-auth-keys.sh)
+
+test-self-hosted 57/57, test-auth-keys 63/63, test-s3 18/18,
+test-functions-cors 12/12, test-response-sandbox 43/43, test-container-logs
+15/15, test-functions-codes 135/135 passed with no skips (VERIFY_JWT enabled).
+`node railway/template.mjs check` and
+`docker compose --env-file .env.example config -q` pass.

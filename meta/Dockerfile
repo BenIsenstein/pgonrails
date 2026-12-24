@@ -1,1 +1,1 @@
-FROM supabase/postgres-meta:v0.100.1
+FROM supabase/postgres-meta:v1.1.1
