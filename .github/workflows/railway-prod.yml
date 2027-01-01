@@ -5,8 +5,14 @@ name: Railway prod
 # deploy settings and images, then redeploys the services that changed, Postgres first.
 # Pull requests that change the template get the plan in the job summary.
 #
-# A variable the template generates with secret() that prod lacks fails the run: set it in
-# prod by hand, then re-run.
+# Config goes in before code. Prod's services wait for CI, so Railway holds the deploys this
+# push triggers (WAITING) until this workflow finishes, then releases them with the variables
+# as of that moment. So this job applies the template and finishes without waiting on them;
+# it only redeploys changed services that have no held deploy of their own.
+#
+# A secret() variable prod lacks is generated, except ones that must match existing state
+# (database role passwords, encryption and storage keys; STATEFUL in align_prod.py). Those
+# fail the run: set the value in prod by hand, then re-run.
 
 on:
   push:
@@ -56,14 +62,10 @@ jobs:
   apply:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # Deploys held for CI are waiting on this job, so it must never wait on them.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-
-      # The same push may rebuild services whose directories changed; let those finish
-      # before changing their variables and redeploying.
-      - name: Wait for in-flight deploys
-        run: python3 upstream/railway/status.py --wait
 
       - name: Apply and redeploy
         run: python3 upstream/railway/align_prod.py --apply --redeploy 2>&1 | tee align.log

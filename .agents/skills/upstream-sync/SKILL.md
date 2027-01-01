@@ -187,15 +187,18 @@ d=$(mktemp -d) && python3 $S/make_env.py <project> > $d/.env && cd $d \
    The PR's `Railway template` and `Railway prod` checks show, in their job summaries, the
    published-template diff and the prod changes merging will make; mention anything
    surprising in **Decisions for review**.
-2. After merge, `main` rebuilds services whose watched directories changed, and two GitHub
-   workflows take it from there when `railway/template.json` changed: `railway-template.yml`
-   publishes the template, and `railway-prod.yml` waits for those builds, then runs
-   `align_prod.py --apply --redeploy`: prod's variables, settings and images, then a
-   redeploy of the services that changed, Postgres alone first (brief connection drop;
-   Auth may 500 once on a stale pooled connection). Check both runs succeeded
-   (`gh run list --workflow railway-prod.yml`). If prod lacks a new `secret()` variable, the
-   run fails by design: set it in prod, then `gh run rerun`. By hand, the same steps are
-   `status.py --wait`, `python3 $S/align_prod.py` (plan) → `--apply --redeploy`, and
+2. The sync's work ends at the PR; merging is the maintainer's call, and nothing after it is a
+   sync step. On merge, GitHub workflows and Railway roll it out, config before code:
+   prod's services wait for CI, so Railway holds their deploys (`WAITING`) until the
+   commit's workflows finish, and releases them with the variables as of then. When
+   `railway/template.json` changed, `railway-template.yml` publishes it and
+   `railway-prod.yml` runs `align_prod.py --apply --redeploy` without waiting for deploys:
+   prod's variables, settings and images, generated values for new service-local
+   `secret()`s, then redeploys of changed services that have no held deploy (Postgres first).
+   A new `secret()` that must match existing state (`STATEFUL`: role passwords,
+   `DB_ENC_KEY`, RustFS's key) fails the run by design: set it in prod, then `gh run rerun`.
+   Never wait on `WAITING` deploys from a workflow: they're waiting on it. By hand,
+   outside CI: `python3 $S/align_prod.py` (plan) → `--apply --redeploy`, and
    `node railway/template.mjs push`.
 3. `python3 $S/e2e.py` and the suites against prod (`make_env.py` defaults to prod).
 4. The upstream-drift cron closes its issue on its next run once `main` is clean.

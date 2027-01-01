@@ -123,7 +123,11 @@ node railway/template.mjs push    # replace the published template's configurati
 Merging to `main` does this for you. When `railway/template.json` changes, two GitHub workflows run with the `RAILWAY_API_TOKEN` repo secret:
 
 - [`railway-template.yml`](.github/workflows/railway-template.yml) publishes it (`template.mjs push`).
-- [`railway-prod.yml`](.github/workflows/railway-prod.yml) brings the example project's prod environment in line with it (`upstream/railway/align_prod.py --apply --redeploy`). It sets and deletes variables, updates deploy settings and images, and redeploys the services that changed, Postgres first. A `secret()` variable that prod doesn't have yet fails the run; set it in prod by hand and re-run.
+- [`railway-prod.yml`](.github/workflows/railway-prod.yml) brings the example project's prod environment in line with it (`upstream/railway/align_prod.py --apply --redeploy`). It sets and deletes variables, updates deploy settings and images, and redeploys the services that changed, Postgres first.
+
+Config goes in before code. Prod's services have Railway's "Wait for CI" on, so the deploys a merge triggers wait (`WAITING`) until the commit's workflows finish. Railway reads a deploy's variables when it releases it, so those deploys start with the new config. `railway-prod.yml` therefore never waits on them, and only redeploys changed services that have no held deploy of their own.
+
+A `secret()` variable that prod doesn't have yet is generated the way a template deploy would. The exceptions are values that must match existing state, such as database role passwords, Realtime's `DB_ENC_KEY` and RustFS's admin key (`STATEFUL` in `align_prod.py`). Those fail the run; set them in prod by hand and re-run. Secret values never appear in the output.
 
 On a pull request that changes the template, both workflows post a preview to the job summary: the diff against the published template, and the prod changes merging would make.
 
