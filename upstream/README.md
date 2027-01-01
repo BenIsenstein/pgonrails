@@ -51,6 +51,12 @@ procedure.
   - `run.sh <sha>` checks out `automation/upstream-sync` from the remote (or `main`), runs
     OpenCode with the skill (then the `code-review` skill, pinned in the root
     `skills-lock.json`), and reports on the open `upstream-drift` issue.
+  - `diagnose.sh <issue>` runs OpenCode on a failed Railway build or deploy. The
+    pgonrails-cron-jobs `diagnose` service starts it after a Railway webhook, with the event and
+    logs in `/root/diagnose/context.md`. It posts the diagnosis on that `diagnose` issue, and may
+    open a PR for a small fix.
+  - `teardown.sh`: sourced by both; on exit it removes containers and leftover processes, so the
+    sandbox idles out.
   - `sandbox.mjs`: checkpoint name, size, auth, save-with-retry; shared with the cron.
 
 ## Automation
